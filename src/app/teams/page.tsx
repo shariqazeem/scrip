@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CutLink } from "@/components/brand/cut-button";
 import { Row, SiteFrame, SiteSection } from "@/components/site/site-frame";
 import { usdc } from "@/lib/format";
 import { plansSummary } from "@/lib/plan/read";
@@ -48,10 +49,9 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
     >
       <SiteSection label="Match what they save, with a Plan" aside={live ? `${live.plans} live` : undefined}>
         <p className="sp-body">
-          A Plan is a match the program enforces. You put stock into an escrow once; for every automatic save one of your people makes, the program
-          adds a share of it in stock, straight to their own wallet, capped per person each month, in its own transaction right after their save.
-          Saves made before someone joins are never matched. You can end a Plan whenever nobody is left in it and take back what is unspent; a match
-          already paid is never taken back. <Link href="/app/org/plans">Start a Plan</Link>
+          You put stock into an escrow once. After each automatic save one of your people makes, the program adds a share in stock, straight to their
+          own wallet, capped each month. Saves made before someone joins are never matched; a match paid is never taken back.{" "}
+          <Link href="/app/org/plans">Start a Plan</Link>
         </p>
         <div className="sp-truths">
           {live && live.plans > 0 ? (
@@ -84,33 +84,20 @@ export default async function TeamsPage({ searchParams }: { searchParams: Promis
           <Row k="A record for the books">Every payment and grant as a file, with its transaction, for whoever keeps the accounts.</Row>
         </div>
       </SiteSection>
-      <SiteSection label="Why stock">
-        <ul>
-          <li>
-            <strong>It is kept.</strong> Saving that arrives with the paycheck is the kind that lasts: retirement saving rose from 37% to 86% of new hires
-            once it became the default at work (Madrian &amp; Shea, 2001).
-          </li>
-          <li>
-            <strong>It is one signature.</strong> The stock part and the cash part are one transaction, at any hour, with no minimum.
-          </li>
-          <li>
-            <strong>It remembers why.</strong> The reason is on the receipt for good: &ldquo;added to your October savings&rdquo;, &ldquo;bounty: docs page&rdquo;, &ldquo;a year with the team&rdquo;.
-          </li>
-        </ul>
-      </SiteSection>
-      <SiteSection label="What it costs">
-        <p className="sp-body">
-          The network fee and the deposit for a permanent receipt, about 0.004 SOL a payment. Jupiter&rsquo;s route at 0.5% slippage; a route that would
-          move the price more than 1% is refused. Scrip takes nothing today.
-        </p>
+      <SiteSection label="Why stock, and what it costs">
+        <div className="sp-truths">
+          <Row k="It is kept">Saving that arrives with the pay is the kind that lasts: retirement saving rose from 37% to 86% of new hires once it became the default at work (Madrian &amp; Shea, 2001).</Row>
+          <Row k="It remembers why">The reason is on the receipt for good: &ldquo;added to your October savings&rdquo;, &ldquo;bounty: docs page&rdquo;.</Row>
+          <Row k="The cost">The network fee and the deposit for a permanent receipt, about 0.004 SOL a payment. Scrip takes nothing today.</Row>
+        </div>
       </SiteSection>
       <div className="sp-hero-cta">
-        <Link href="/app/org/plans" className="sp-btn is-primary">
+        <CutLink href="/app/org/plans" inline>
           Start a Plan
-        </Link>
-        <Link href="/app/org/pay" className="sp-btn">
+        </CutLink>
+        <CutLink href="/app/org/pay" inline quiet>
           Pay someone in stock
-        </Link>
+        </CutLink>
       </div>
     </SiteFrame>
   );

@@ -35,6 +35,12 @@ export const TESTERS: ReadonlyMap<string, string> = new Map<string, string>([
   // ["<address>", "paid tester, 9 Oct 2026, $10 USDC"],
 ]);
 
+/**
+ * Scrip's saving service among the team's wallets: they sign saves, matches and fee claims, which move
+ * a saver's own money or a launch's fees, never Scrip's. Read from TEAM, so there is one list.
+ */
+export const SAVING_SERVICE: ReadonlySet<string> = new Set([...TEAM].filter(([, label]) => label.startsWith("Scrip's saving service")).map(([address]) => address));
+
 export function isTeam(address: string | null | undefined): boolean {
   return typeof address === "string" && TEAM.has(address);
 }
@@ -53,18 +59,43 @@ export function walletTag(address: string | null | undefined): "team" | "paid te
   return isTeam(address) ? "team" : isTester(address) ? "paid tester" : undefined;
 }
 
-/** Receipts to people outside the team, paid testers left out, and the paid testers' apart. */
-export function outsideTeam(rows: ReadonlyArray<{ readonly recipient: string }>): {
+/** What the count of receipts reads of each: who received it, its kind, and who paid (empty for a save). */
+export type ReceiptMoney = { readonly recipient: string; readonly kind: string; readonly payer: string };
+
+/** Whose dollars a receipt moved: the saver's own for an automatic save, the payer's for a payment. */
+export function moneyOf(r: ReceiptMoney): string {
+  return r.kind === "sweep" || r.payer === "" ? r.recipient : r.payer;
+}
+
+/**
+ * Paid with Scrip's money: from one of its wallets, or by someone Scrip paid to test (anyone Scrip
+ * pays counts as team). Such a receipt is never counted as a person outside the team saving.
+ */
+export function paidByScrip(r: ReceiptMoney): boolean {
+  return !isStranger(moneyOf(r));
+}
+
+/**
+ * Receipts to people outside the team, paid with money that wasn't Scrip's, and apart from them the
+ * receipts Scrip paid to such people and the paid testers' own.
+ */
+export function outsideTeam(rows: ReadonlyArray<ReceiptMoney>): {
   readonly receipts: number;
   readonly wallets: number;
+  readonly scripReceipts: number;
+  readonly scripWallets: number;
   readonly testerReceipts: number;
   readonly testers: number;
 } {
-  const outside = rows.filter((r) => isStranger(r.recipient));
+  const reached = rows.filter((r) => isStranger(r.recipient));
+  const outside = reached.filter((r) => !paidByScrip(r));
+  const scrip = reached.filter((r) => paidByScrip(r));
   const testers = rows.filter((r) => isTester(r.recipient));
   return {
     receipts: outside.length,
     wallets: new Set(outside.map((r) => r.recipient)).size,
+    scripReceipts: scrip.length,
+    scripWallets: new Set(scrip.map((r) => r.recipient)).size,
     testerReceipts: testers.length,
     testers: new Set(testers.map((r) => r.recipient)).size,
   };

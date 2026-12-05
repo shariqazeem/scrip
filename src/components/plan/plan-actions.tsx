@@ -1,5 +1,6 @@
 "use client";
 
+import { CutButton } from "@/components/brand/cut-button";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { INVITES_PER_TX } from "@/lib/plan/requests";
@@ -120,9 +121,9 @@ export function JoinPlan({ owner, cluster, plan }: { owner: string; cluster: str
   const action = usePlanAction(owner, cluster, "Join the Plan");
   return (
     <div className="sp-plan-join-act">
-      <button type="button" className="sp-action is-primary" disabled={action.busy} onClick={() => void action.run({ action: "accept", plan })}>
+      <CutButton type="button" disabled={action.busy} onClick={() => void action.run({ action: "accept", plan })}>
         {action.phase === "signing" ? "Waiting for your wallet…" : action.phase === "done" ? "Joined" : "Join the Plan"}
-      </button>
+      </CutButton>
       {action.why ? (
         <p className="sp-why">
           <TriangleAlert size={14} strokeWidth={2} aria-hidden /> {action.why}

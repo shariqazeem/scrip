@@ -51,6 +51,11 @@ export type Deployed = {
   readonly launches: readonly Launch[];
   /** The lookup table of the accounts every launch names (`table.ts`), made by `curve.ts setup`. */
   readonly lookupTable?: string | null;
+  /**
+   * Each launch's own Plan, by pool, as `curve.ts plan-open --pool` recorded it (`launch-plan.ts`). A
+   * record only: the saving service and the pages derive a launch's Plan from its pool and read the chain.
+   */
+  readonly launchPlans?: Readonly<Record<string, PlanRecord & { readonly symbol: string | null }>>;
 };
 
 export const DEPLOYED = data as Deployed;

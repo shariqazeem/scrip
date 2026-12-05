@@ -19,8 +19,8 @@ export function MatchWatch({ until }: { until: number }) {
     return () => clearInterval(id);
   }, [router, until]);
   return (
-    <p className="sp-receipt-watch" role="status">
-      This wallet is in a sponsor&rsquo;s Plan: its match follows the save within seconds, and appears on this receipt when it lands.
-    </p>
+    <span className="sp-receipt-watch" role="status">
+      In a Plan. Its match appears here when it lands.
+    </span>
   );
 }

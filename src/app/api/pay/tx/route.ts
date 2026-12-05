@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint, defaultAsset } from "@/lib/assets/registry";
 import { readBookOf } from "@/lib/book/read-book";
 import { db } from "@/lib/db";
@@ -22,6 +23,7 @@ export const dynamic = "force-dynamic";
  * promise at the slippage shown.
  */
 export async function POST(req: NextRequest) {
+  if (MAINNET_PAUSED) return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   let body: { payer?: unknown; owner?: unknown; claimant?: unknown; dollars?: unknown; reason?: unknown; assetMint?: unknown; releaseId?: unknown; runId?: unknown };
   try {
     body = await req.json();

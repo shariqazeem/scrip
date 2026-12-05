@@ -1,150 +1,116 @@
 /**
- * A REAL AUTOMATIC SAVE, AS A WALLET SHOWS IT — a white sheet on paper with ruled lines, the
- * figures in mono, green only for what arrived as stock. The lines enter once, in the order the
- * chain recorded them; reduced motion collapses the durations to nothing, so they are simply there.
+ * A real receipt on the front door: a full-width band on mist. The dollars lead at figure size;
+ * the payment's own slab and the three facts sit beside them. Opens the receipt.
  */
 .sp-real {
+  background: var(--mist);
+  color: var(--plum);
+}
+.sp-real-in {
   display: grid;
+  gap: var(--s-7);
+  align-items: center;
+  max-width: var(--home-max, 1440px);
+  margin: 0 auto;
+  padding: var(--s-8) var(--home-gutter, var(--gutter));
+}
+.sp-real p {
   margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sheet);
-  overflow: hidden;
+}
+.sp-real-what {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
 }
 .sp-real-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-5);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--ink-muted);
-  border-bottom: 1px solid var(--border);
-}
-.sp-real-head .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--ok);
-}
-.sp-real-head .tag {
-  margin-left: auto;
-  font-weight: 500;
-  color: var(--ink-faint);
-}
-.sp-real-lines {
-  display: grid;
-  margin: 0;
-  padding: 0 var(--s-5);
-  list-style: none;
-}
-.sp-real-line {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
   gap: var(--s-3);
-  align-items: center;
-  padding: var(--s-4) 0;
-  border-top: 1px solid var(--border);
-  animation: sp-real-in var(--dur-3) var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 900ms + 300ms);
 }
-.sp-real-line:first-child {
-  border-top: 0;
-}
-.sp-real-line .ic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  color: var(--ink-muted);
-  background: var(--bg);
-  border-radius: var(--r-pill);
-}
-.sp-real-line .what {
+.sp-real-fig {
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-5);
+  color: var(--plum);
+  text-decoration: none;
+}
+.sp-real-fig .sp-logo {
+  width: clamp(72px, 16vw, 112px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sp-real-fig .txt {
+  display: grid;
+  gap: var(--s-2);
   min-width: 0;
 }
-.sp-real-line .t {
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.3;
+.sp-real-fig .amt {
+  font-size: clamp(3.5rem, 1.6rem + 8.4vw, 7.5rem);
+  line-height: 0.86;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
 }
-.sp-real-line .s {
-  font-size: var(--fs-caption);
-  color: var(--ink-muted);
-  line-height: 1.35;
+.sp-real-fig .of {
+  font-size: clamp(1.375rem, 1rem + 1.6vw, 2.25rem);
+  line-height: 1;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.03em;
 }
-.sp-real-line .amt {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  white-space: nowrap;
+.sp-real-fig:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 4px;
 }
-.sp-real-line.is-ok .ic {
-  color: var(--ok);
-  background: var(--ok-soft);
+.sp-real-small {
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  overflow-wrap: anywhere;
 }
-/* The stock arrives as itself: its logo fills the circle the other lines draw an icon in. */
-.sp-real-line .ic.is-logo {
-  background: none;
-}
-.sp-real-line .ic.is-logo .sp-logo {
-  width: 100%;
-  height: 100%;
-}
-.sp-real-line.is-ok .amt {
-  color: var(--ok);
-}
-@keyframes sp-real-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sp-real-line {
-    animation: none;
-  }
-}
-.sp-real-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s-2) var(--s-4);
-  padding: var(--s-3) var(--s-5);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-  background: var(--bg);
-  border-top: 1px solid var(--border);
-}
-.sp-real-foot a {
-  color: var(--accent);
-  font-weight: 500;
+.sp-real-small a {
+  color: inherit;
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
-@media (max-width: 420px) {
-  .sp-real-head,
-  .sp-real-foot {
-    padding-left: var(--s-4);
-    padding-right: var(--s-4);
-  }
-  .sp-real-lines {
-    padding: 0 var(--s-4);
-  }
-  .sp-real-line {
-    grid-template-columns: 32px minmax(0, 1fr) auto;
-  }
-  .sp-real-line .ic {
-    width: 32px;
-    height: 32px;
+.sp-real-small a:hover {
+  color: var(--plum);
+}
+.sp-real-how {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.sp-real-slab .sp-slab {
+  max-width: none !important;
+}
+.sp-real-how .sp-strip3 {
+  /* The strip ends where the slab does; the slice stands past it. */
+  margin-right: 5%;
+}
+.sp-real-added {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-3);
+  margin-right: 5% !important;
+  padding: var(--s-3);
+  font-weight: 700;
+  background: var(--blush);
+}
+.sp-real-added .u {
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+@media (min-width: 960px) {
+  .sp-real-in {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    padding: var(--s-9) var(--home-gutter, var(--s-8));
+    column-gap: var(--s-9);
   }
 }

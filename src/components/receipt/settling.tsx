@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ScripMark } from "@/components/brand/scrip-mark";
 
 /**
  * A RECEIPT THAT IS STILL SETTLING. The server found no transaction at this signature, which
@@ -33,26 +32,29 @@ export function SettlingReceipt({ short }: { short: string }) {
 
   return (
     <div className="sp-receipt-held" aria-live="polite">
-      <ScripMark size={26} />
+      {/* The cut is made and dashed: nothing has slid yet. */}
+      {gaveUp ? null : (
+        <div className="sp-cut is-waiting sp-receipt-held-cut" aria-hidden>
+          <div className="sp-cut-slab" />
+          <div className="sp-cut-slice" />
+        </div>
+      )}
       {gaveUp ? (
         <>
           <p>
             <strong>There is no receipt at that signature.</strong>
           </p>
           <p className="why">
-            Nothing with that signature has settled on this cluster in the last minute. If it was just sent, it was not accepted — and
-            nothing moved.
+            Nothing with that signature has settled in the last minute. If it was just sent, it was not accepted, and nothing moved.
           </p>
         </>
       ) : (
         <>
           <p className="sp-receipt-settling">
-            <span className="dot" aria-hidden />
             <strong>Settling on Solana.</strong>
           </p>
           <p className="why">
-            The receipt is written in the same transaction as the stock, and appears here within seconds. This page is checking the chain
-            for it now.
+            The receipt is written in the same transaction as the stock. This page is checking for it now.
           </p>
         </>
       )}

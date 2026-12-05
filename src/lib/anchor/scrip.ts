@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/scrip.json`.
  */
 export type Scrip = {
-  "address": "Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj",
+  "address": "Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN",
   "metadata": {
     "name": "scrip",
     "version": "0.1.0",

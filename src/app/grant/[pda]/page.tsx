@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicKey } from "@solana/web3.js";
 import { desc, eq, inArray } from "drizzle-orm";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { PubFact, PublicTop } from "@/components/receipt/parts";
 import { GrantBar } from "@/components/org/grant-bar";
 import { StubFromRow } from "@/components/stub/from-row";
+import { WholeSlab } from "@/components/stub/stub";
+import { nameOf } from "@/lib/save/names";
 import { readGrantAt } from "@/lib/book/read-grant";
 import { db } from "@/lib/db";
 import { books, grants, receipts } from "@/lib/db/schema";
@@ -67,57 +69,57 @@ export default async function GrantPage({ params }: Params) {
 
   return (
     <Frame>
-      <div className="sp-org">
-        <header className="sp-org-head">
-          <p className="sp-page-eyebrow">
-            A grant from <Link href={`/@${payerRow?.slug ?? v.payer}`}>{payerRow?.slug ? `@${payerRow.slug}` : short(v.payer)}</Link> to{" "}
-            {recipientRow ? <Link href={`/@${recipientRow.slug}`}>@{recipientRow.slug}</Link> : <span className="mono">{short(v.recipient)}</span>}
-          </p>
-          <h1 className="sp-org-h1">
-            {units(v.totalRaw)} {symbol}, vesting {v.durationSecs > 0 ? `over ${Math.round(v.durationSecs / 86_400)} days` : "at the cliff"}
-            {v.cliffSecs > 0 ? ` after a ${Math.round(v.cliffSecs / 86_400)}-day cliff` : ""}.
-          </h1>
-          <p className="sp-org-lede">
-            {cached?.reason ? `“${cached.reason}”. ` : ""}
-            Bought for {usdc(v.declaredUsdc)} on {dateUTC(v.createdUnix)}. It sits in an escrow the payer created, that the recipient can see, and that the payer cannot spend. While it vests, dividends reinvest into it.
-          </p>
-        </header>
-
-        <section className="sp-org-section">
-          <p className="sp-section-label">
-            <span>The schedule</span>
-            <span>{v.state === "active" ? (v.sealed ? "active" : "not sealed") : v.state}</span>
-          </p>
-          <GrantBar totalRaw={v.totalRaw} releasedRaw={v.releasedRaw} startUnix={v.startUnix} cliffSecs={v.cliffSecs} durationSecs={v.durationSecs} now={now} />
-          <div className="sp-org-facts">
-            <Fact k="Vested so far" v={`${units(v.releasedRaw)} ${symbol}`} note={`${v.vests} vest${v.vests === 1 ? "" : "s"}`} />
-            <Fact k="Still in escrow" v={`${units(v.escrowRaw)} ${symbol}`} />
-            <Fact k="Releasable now" v={`${units(v.releasableNow)} ${symbol}`} note={v.releasableNow > 0n ? "released at the next daily vest" : undefined} />
-            <Fact k="Next vest" v={v.nextVestUnix === null ? "none" : v.nextVestUnix <= now ? "continuous" : dateUTC(v.nextVestUnix)} />
-            <Fact k="Float for vests" v={sol(v.floatLamports)} note="pays each vest's receipt and the fee for submitting it" />
-            <Fact k="Revocable" v={v.revocable ? "yes, unvested only" : "no"} />
-          </div>
-        </section>
-
-        <section className="sp-org-section">
-          <p className="sp-section-label">
-            <span>Receipts</span>
-            <span>{rows.length}</span>
-          </p>
-          {rows.length === 0 ? (
-            <p className="sp-register-empty">The grant&rsquo;s own receipt appears here once the indexer sees it, and one more for every vest.</p>
-          ) : (
-            <div className="stub-wall">
-              {rows.map((r) => (
-                <StubFromRow key={r.id} row={r} handle={recipientRow?.slug ?? null} compact resolve={resolve} />
-              ))}
-            </div>
-          )}
-        </section>
-        <p className="sp-fact-note">
-          Grant account <span className="mono">{pda}</span>. Escrow owner: the grant itself. The program moves units only on the schedule, to the recipient, or the unvested part back to the payer on a revoke.
-        </p>
+      <p className="sp-label sp-pub-eyebrow">
+        A grant from <Link href={`/@${payerRow?.slug ?? v.payer}`}>{payerRow?.slug ? `@${payerRow.slug}` : short(v.payer)}</Link> to{" "}
+        {recipientRow ? <Link href={`/@${recipientRow.slug}`}>@{recipientRow.slug}</Link> : short(v.recipient)}
+      </p>
+      <h1 className="sp-pay-h1">
+        {usdc(v.declaredUsdc)} of {v.asset_ ? nameOf(v.asset_.symbol) : "stock"}, vesting {v.durationSecs > 0 ? `over ${Math.round(v.durationSecs / 86_400)} days` : "at the cliff"}
+        {v.cliffSecs > 0 ? ` after a ${Math.round(v.cliffSecs / 86_400)}-day cliff` : ""}.
+      </h1>
+      <div className="sp-pub-slab">
+        <WholeSlab label={`Granted in stock · ${dateUTC(v.createdUnix)}`} amount={usdc(v.declaredUsdc)} height={116} />
       </div>
+      <p className="sp-pub-units">
+        {units(v.totalRaw)} {symbol}
+        {cached?.reason ? ` · “${cached.reason}”` : ""}
+      </p>
+      <p className="sp-pay-lede">It sits in an escrow the payer cannot spend and the recipient can see. While it vests, dividends reinvest into it.</p>
+
+      <section className="sp-pub-section">
+        <p className="sp-label">
+          <span>The schedule</span>
+          <span>{v.state === "active" ? (v.sealed ? "active" : "not sealed") : v.state}</span>
+        </p>
+        <GrantBar totalRaw={v.totalRaw} releasedRaw={v.releasedRaw} startUnix={v.startUnix} cliffSecs={v.cliffSecs} durationSecs={v.durationSecs} now={now} />
+        <div className="sp-pub-facts">
+          <PubFact k="Vested so far" v={`${units(v.releasedRaw)} ${symbol}`} note={`${v.vests} vest${v.vests === 1 ? "" : "s"}`} />
+          <PubFact k="Still in escrow" v={`${units(v.escrowRaw)} ${symbol}`} />
+          <PubFact k="Releasable now" v={`${units(v.releasableNow)} ${symbol}`} note={v.releasableNow > 0n ? "released at the next daily vest" : undefined} />
+          <PubFact k="Next vest" v={v.nextVestUnix === null ? "None" : v.nextVestUnix <= now ? "Continuous" : dateUTC(v.nextVestUnix)} />
+          <PubFact k="Prepaid for vests" v={sol(v.floatLamports)} note="pays for each vest and its receipt" />
+          <PubFact k="Can be taken back" v={v.revocable ? "Unvested only" : "No"} />
+        </div>
+      </section>
+
+      <section className="sp-pub-section">
+        <p className="sp-label">
+          <span>Receipts</span>
+          <span>{rows.length}</span>
+        </p>
+        {rows.length === 0 ? (
+          <p className="sp-pub-empty">The grant&rsquo;s own receipt appears here once it is read, and one more for every vest.</p>
+        ) : (
+          <div className="stub-wall">
+            {rows.map((r) => (
+              <StubFromRow key={r.id} row={r} handle={recipientRow?.slug ?? null} compact resolve={resolve} />
+            ))}
+          </div>
+        )}
+      </section>
+      <p className="sp-pub-note">
+        Grant account <span className="mono">{pda}</span>. The escrow is owned by the grant itself: stock moves only on the schedule, to the recipient, or the unvested part back to the payer if it is taken back.
+      </p>
     </Frame>
   );
 }
@@ -126,25 +128,9 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
-        </div>
+        <PublicTop cluster={cluster()} />
         {children}
       </div>
     </main>
-  );
-}
-
-function Fact({ k, v, note }: { k: string; v: string; note?: string }) {
-  return (
-    <div className="sp-ledger-fact">
-      <p className="k">{k}</p>
-      <p className="v">{v}</p>
-      {note ? <p className="note">{note}</p> : null}
-    </div>
   );
 }

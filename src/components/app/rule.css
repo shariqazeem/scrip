@@ -1,314 +1,290 @@
 /**
- * rule.css — one question, three numbers, one signature. Ruled sections on paper; the
- * presets are the only large objects. Everything with a default is folded.
+ * rule.css — EVERY PAYMENT (The Slice, 1 December 2026). One question on the person's own slab,
+ * three cut buttons for the rate, the stock as a Market row, one mark-shaped button; limits and
+ * prepaid saves folded beneath; Stop last. Settings reuses the rows. Tokens only.
  */
 .sp-rulepage {
   --line: var(--border);
-  --line-strong: var(--border-strong);
   display: grid;
-  gap: var(--s-7);
-  max-width: var(--measure);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  max-width: 560px;
 }
-
-.sp-q {
-  display: grid;
-  gap: var(--s-4);
+.sp-rulepage > * {
+  min-width: 0;
 }
-.sp-q-label {
-  font-size: var(--fs-h2);
-  line-height: var(--lh-h2);
-  letter-spacing: var(--tracking-h2);
-  font-weight: 600;
-  margin: 0;
-  max-width: 26ch;
-}
-.sp-q-presets {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-3);
-}
-.sp-q-preset {
-  display: grid;
-  gap: 2px;
-  justify-items: start;
-  padding: var(--s-4) var(--s-4) var(--s-3);
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  cursor: pointer;
-  font-family: inherit;
-  text-align: left;
-  transition:
-    border-color var(--dur-1) var(--ease-out),
-    background var(--dur-1) var(--ease-out);
-}
-.sp-q-preset:hover {
-  border-color: var(--accent);
-}
-.sp-q-preset.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.sp-q-preset .rate {
-  font-family: var(--font-mono);
-  font-size: clamp(1.9rem, 1.2rem + 2.4vw, 2.8rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--ink);
-}
-.sp-q-preset.on .rate {
-  color: var(--accent-strong);
-}
-.sp-q-preset .note {
-  font-size: var(--fs-caption);
-  color: var(--ink-muted);
-}
-.sp-q-preset.is-other .rate {
-  color: var(--ink-faint);
-}
-.sp-q-preset.is-other.on .rate {
-  color: var(--accent-strong);
-}
-@media (max-width: 560px) {
-  .sp-q-presets {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 1000px) {
+  .sp-rulepage {
+    max-width: none;
+    grid-template-columns: minmax(0, 520px) minmax(0, 400px);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: var(--s-8);
+    align-items: start;
+  }
+  .sp-rulepage > .sp-rq {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+  }
+  .sp-rulepage > :not(.sp-rq) {
+    grid-column: 2;
   }
 }
-.sp-q-slider {
+
+/* ── the question ──────────────────────────────────────────────────── */
+.sp-rq {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px;
   gap: var(--s-4);
+}
+.sp-rq-over {
+  display: flex;
   align-items: center;
-}
-.sp-q-slider .mono {
-  text-align: right;
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-.sp-q-example {
+  gap: var(--s-3);
   margin: 0;
-  font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-muted);
-  max-width: 60ch;
 }
-.sp-q-example .mono {
-  color: var(--ink);
-  font-weight: 600;
+.sp-rq-slab {
+  max-width: 400px;
+}
+.sp-rq-h {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-title);
+  line-height: 1.05;
+  max-width: 14ch;
+}
+.sp-rates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.sp-rate {
+  min-height: 56px;
+  border: var(--rule) solid var(--plum);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--plum);
+  font: var(--weight-figure) 24px / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  cursor: pointer;
+  transition: background var(--cut-drop) var(--ease-cut);
+}
+.sp-rate:hover {
+  background: var(--mist);
+}
+.sp-rate.on,
+.sp-rate.on:hover {
+  background: var(--select);
+  color: var(--select-ink);
+}
+.sp-rq-other {
+  justify-self: start;
+  min-height: 44px;
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+.sp-q-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-height: 44px;
+}
+.sp-q-slider .sp-wide {
+  min-width: 5ch;
+  font-size: var(--t-row);
+  text-align: right;
+}
+.sp-rq-goes {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-3);
+  margin: var(--s-2) 0 0;
+}
+.sp-rq-goes .fig {
+  font-size: var(--t-figure);
+  line-height: 1;
+}
+.sp-rq-goes .say {
+  font-size: var(--t-row);
+  font-weight: 500;
 }
 
-/* ── the two details, and the folded rest: ruled rows ────────────────────── */
-.sp-q-details,
-.sp-q-advanced-body {
+/* The stock, as its row in the Market. */
+.sp-mrow {
   display: grid;
-  gap: 0;
-  border-top: 1px solid var(--line-strong);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-3);
+  border: var(--rule) solid var(--plum);
 }
+.sp-mrow .nm {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sp-mrow .nm strong {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.sp-mrow .px {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-mrow-change {
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  background: none;
+  font: 700 var(--t-body) / 1 var(--font-sans);
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.sp-rq-note,
+.sp-q-wait,
+.sp-q-hint {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 62ch;
+}
+/* Waiting is calm: a fact on a quiet panel, never an alarm. */
+.sp-q-wait {
+  padding: var(--s-3);
+  background: var(--mist);
+  color: var(--plum);
+}
+
+/* ── a row: its name, its field, one line about it ──────────────────── */
 .sp-q-row {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: var(--s-2) var(--s-4);
-  align-items: center;
+  gap: var(--s-2);
   padding: var(--s-4) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--rule) solid var(--line);
 }
 .sp-q-row .k {
-  font-size: var(--fs-small);
-  font-weight: 600;
+  margin: 0;
 }
 .sp-q-row .v {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
+  gap: var(--s-2) var(--s-3);
 }
 .sp-q-row .v .sp-input,
 .sp-q-row .v .sp-input-wrap {
-  max-width: 260px;
+  max-width: 200px;
 }
 .sp-q-row .v .sp-range {
-  max-width: 260px;
+  max-width: 240px;
 }
 .sp-q-row .note {
-  grid-column: 2;
-  font-size: var(--fs-caption);
+  font-size: var(--t-small);
   line-height: 1.5;
-  color: var(--ink-faint);
+  color: var(--plum-soft);
   max-width: 62ch;
 }
 .sp-q-at {
-  font-family: var(--font-mono);
-  color: var(--ink-faint);
-}
-@media (max-width: 560px) {
-  .sp-q-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sp-q-row .note {
-    grid-column: 1;
-  }
-}
-.sp-q-more summary {
-  list-style: none;
-  cursor: pointer;
-}
-.sp-q-more summary::-webkit-details-marker {
-  display: none;
-}
-.sp-q-details .sp-check {
-  padding: var(--s-4) 0;
-  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+  color: var(--plum-soft);
 }
 
+/* ── folded: limits, prepaid saves ──────────────────────────────────── */
+.sp-q-advanced {
+  border-top: var(--rule) solid var(--plum);
+}
 .sp-q-advanced > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 52px;
   cursor: pointer;
   list-style: none;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  padding: var(--s-3) 0;
-  color: var(--ink);
+  font-size: var(--t-body);
+  font-weight: 700;
 }
 .sp-q-advanced > summary::-webkit-details-marker {
   display: none;
 }
-.sp-q-advanced > summary .mono {
-  font-weight: 400;
-  color: var(--ink-faint);
+.sp-q-advanced > summary .sum {
+  flex: 1 1 auto;
+  text-align: right;
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--plum-soft);
 }
-.sp-q-advanced > summary::before {
-  content: "+ ";
-  color: var(--accent);
+.sp-q-advanced > summary::after {
+  content: "+";
+  font-size: 20px;
+  font-weight: 500;
 }
-.sp-q-advanced[open] > summary::before {
-  content: "− ";
+.sp-q-advanced[open] > summary::after {
+  content: "−";
+}
+.sp-q-advanced-body {
+  display: grid;
+  padding-bottom: var(--s-4);
 }
 .sp-q-advanced-body .sp-check {
   padding: var(--s-4) 0;
 }
+.sp-q-advanced-body .sp-q-row:first-child {
+  padding-top: var(--s-2);
+}
 
-/* ── the signature ───────────────────────────────────────────────────────── */
+/* ── the one button ─────────────────────────────────────────────────── */
 .sp-q-sign {
   display: grid;
-  gap: var(--s-4);
-  border-top: 1px solid var(--line-strong);
-  padding-top: var(--s-5);
+  gap: var(--s-3);
+}
+.sp-q-sign .sp-cutbtn {
+  margin-top: 0;
+}
+.sp-q-trust {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.45;
+  max-width: 44ch;
+}
+.sp-q-fine,
+.sp-q-cost-foot {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 62ch;
 }
 .sp-action.is-big {
-  height: 52px;
-  padding: 0 var(--s-7);
-  font-size: var(--fs-body);
+  min-height: 52px;
+  padding: 0 var(--s-5);
+  font-size: var(--t-row);
 }
-.sp-q-fine {
-  margin: 0;
-  font-size: var(--fs-caption);
-  line-height: 1.55;
-  color: var(--ink-faint);
-  max-width: 68ch;
-}
-
-/* the wallet, asked for only at the moment of signing */
 .sp-q-connect {
   display: grid;
   gap: var(--s-3);
 }
 .sp-q-connect-h {
   margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
+  font-size: var(--t-row);
+  font-weight: 700;
 }
 
-/* ── what this costs ──────────────────────────────────────────────────────────────────
-   The price of starting, as a price: one total, two lines that explain it, and the one
-   sentence people actually want (none of it is ours). It sits directly above the button
-   so nobody signs without having read it, and so nobody hunts for it in a panel. */
-.sp-q-cost {
-  margin: var(--s-6) 0 var(--s-4);
-  padding: var(--s-4) var(--s-5);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md, 10px);
-  background: var(--surface);
-}
-.sp-q-cost-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-3);
-  margin: 0 0 var(--s-3);
-  font-size: var(--fs-body);
-  color: var(--ink);
-}
-.sp-q-cost-head .mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-units-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.sp-q-cost-row {
-  margin: 0 0 var(--s-2);
-  font-size: var(--fs-small);
-  line-height: var(--lh-body);
-  color: var(--ink-muted);
-}
-.sp-q-cost-row .mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.sp-q-cost-row strong {
-  font-weight: 500;
-  color: var(--ink);
-}
-.sp-q-cost-foot {
-  margin: var(--s-3) 0 0;
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-caption);
-  line-height: var(--lh-body);
-  color: var(--ink-faint);
-}
-.sp-input-wrap.is-inline {
-  display: inline-flex;
-  width: 8.5ch;
-  vertical-align: baseline;
-}
-.sp-input-wrap.is-inline .sp-input {
-  padding-block: 2px;
-}
-
-/* ── the worked example, beside the question ──────────────────────────────────────────
-   The stub is what this product makes. Until now a person only met it after signing;
-   here it stands next to the rate and redraws as they move it. Full width under 900px so
-   it reads as the object rather than a thumbnail. */
-.sp-q-preview {
-  margin: var(--s-5) 0 var(--s-2);
-  max-width: 460px;
-}
-@media (max-width: 900px) {
-  .sp-q-preview { max-width: none; }
-}
-
-/* What each receipt costs, under the example stub: a price, not a setting. */
-.sp-q-preview-cost {
-  margin: var(--s-3) 0 0;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-
-/* ── starting needs SOL: a first step, never an error ─────────────────────────────────
-   A new wallet with no SOL met a red paragraph broken into columns. Starting is a deposit
-   that comes back, receipts paid in advance, and one fee — three rows a person can weigh —
-   then where to send it, with the address, a copy button and a code a phone can scan. The
-   page asks the server again every few seconds and says so, so the deposit is noticed. */
+/* ── what starting costs; a wallet short of SOL ─────────────────────── */
+.sp-q-cost,
 .sp-q-fund {
   display: grid;
   gap: var(--s-3);
-  padding: var(--s-5);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
+  margin-top: var(--s-4);
+  padding: var(--s-4);
+  background: var(--mist);
 }
+.sp-q-cost-head,
 .sp-q-fund-h {
   display: flex;
   flex-wrap: wrap;
@@ -316,174 +292,183 @@
   justify-content: space-between;
   gap: var(--s-2) var(--s-4);
   margin: 0;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
 }
-.sp-q-fund-h .mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-units-sm);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
+.sp-q-cost-head .sp-wide,
+.sp-q-fund-h .sp-wide {
+  font-size: var(--t-row);
 }
 .sp-q-fund-usd {
-  font-size: var(--fs-small);
+  font-stretch: var(--stretch-text);
   font-weight: 500;
-  color: var(--ink-muted);
+  letter-spacing: 0;
+  font-size: var(--t-small);
+  color: var(--plum-soft);
 }
-.sp-q-fund-p {
+.sp-q-cost-row,
+.sp-q-fund-p,
+.sp-q-fund-lite,
+.sp-q-fund-watch {
   margin: 0;
-  max-width: 64ch;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
+  font-size: var(--t-small);
+  line-height: 1.5;
 }
 .sp-q-fund-rows {
   display: grid;
-  gap: var(--s-2);
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--border);
 }
 .sp-q-fund-rows p {
   display: grid;
-  grid-template-columns: 7.5em 1fr;
+  grid-template-columns: 9.5em minmax(0, 1fr);
   gap: var(--s-3);
   margin: 0;
-  font-size: var(--fs-small);
+  padding: var(--s-2) 0;
+  border-top: var(--rule) solid var(--line);
+  font-size: var(--t-small);
   line-height: 1.5;
-  color: var(--ink);
-}
-.sp-q-fund-rows .mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 .sp-q-fund-send {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--s-5);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--border);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: start;
 }
 .sp-q-fund-where {
   display: grid;
-  justify-items: start;
   gap: var(--s-2);
-  min-width: 0;
+  justify-items: start;
 }
-.sp-q-fund-k {
+.sp-q-fund-where .sp-label {
   margin: 0;
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
 }
 .sp-q-fund-addr {
   margin: 0;
-  max-width: 100%;
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
+  font-family: var(--font-code);
+  font-size: var(--t-small);
   overflow-wrap: anywhere;
-  color: var(--ink);
 }
 .sp-q-fund-watch {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: var(--s-1) 0 0;
-  font-size: var(--fs-small);
-  color: var(--warn);
-}
-.sp-q-fund-watch .dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--warn);
-}
-.sp-q-fund-lite {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
+  color: var(--plum-soft);
 }
 .sp-q-fund-link {
-  appearance: none;
-  padding: 0;
   border: 0;
+  padding: 0;
   background: none;
   font: inherit;
-  color: var(--accent);
+  font-weight: 700;
+  color: var(--plum);
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
-.sp-q-fund-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--r-sm);
-}
 .sp-q-fund-ready {
-  margin: 0;
-  font-size: var(--fs-small);
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-body);
+  font-weight: 700;
   color: var(--ok);
 }
 @media (max-width: 560px) {
-  .sp-q-fund-send { grid-template-columns: 1fr; }
-  .sp-q-fund-rows p { grid-template-columns: 1fr; gap: 0; }
-  /* On a phone the code is on the same screen as the wallet that would scan it. */
-  .sp-q-fund-send > svg { display: none; }
+  .sp-q-fund-send {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-q-fund-send > svg {
+    display: none;
+  }
+  .sp-q-fund-rows p {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 
-/* the trust line, directly above every signature: what Scrip can and cannot do */
-.sp-q-trust {
-  margin: 0 0 var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  max-width: 68ch;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--r-md);
+/* ── stop ───────────────────────────────────────────────────────────── */
+.sp-q-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding-top: var(--s-4);
+  border-top: var(--rule) solid var(--plum);
+  scroll-margin-top: var(--s-8);
 }
-
-/* automatic saving is waiting for a price: said before the signature, never after */
-.sp-q-wait {
-  margin: 0 0 var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  max-width: 68ch;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink);
-  background: var(--warn-soft);
-  border: 1px solid var(--warn-border);
-  border-radius: var(--r-md);
+.sp-q-stop > div {
+  flex: 1 1 240px;
+  display: grid;
+  gap: var(--s-2);
 }
-
-/* why the primary button waits: said beside it, never left to a greyed-out guess */
-.sp-q-hint {
-  flex-basis: 100%;
-  margin: var(--s-1) 0 0;
-  font-size: var(--fs-small);
+.sp-q-stop h2,
+.sp-q-stop p {
+  margin: 0;
+}
+.sp-q-stop p {
+  font-size: var(--t-small);
   line-height: 1.5;
-  color: var(--warn);
+  color: var(--plum-soft);
+}
+.sp-page .sp-q-stop a,
+.sp-page .sp-set a:not(.sp-action):not(.sp-cutbtn) {
+  color: var(--plum);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-
-/* ── stop and take back the SOL ─────────────────────────────────────────── */
+/* ── stop and take back the SOL (Settings) ──────────────────────────── */
 .sp-close {
   display: grid;
   gap: var(--s-3);
   justify-items: start;
-  max-width: 62ch;
 }
 .sp-close-say {
   margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink-muted);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 62ch;
 }
 .sp-close-say strong {
-  font-family: var(--font-mono);
+  color: var(--plum);
+  font-weight: 700;
+}
+
+/* ── Settings: named sections of rows ───────────────────────────────── */
+.sp-set {
+  --line: var(--border);
+  display: grid;
+  gap: var(--s-7);
+  max-width: 720px;
+}
+.sp-set-section {
+  display: grid;
+  gap: var(--s-3);
+}
+.sp-set-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-set-head h2 {
+  margin: 0;
+}
+.sp-set-head a {
+  font-size: var(--t-small);
+}
+.sp-set-section .sp-q-row:first-child {
+  padding-top: var(--s-2);
+}
+.sp-set-section .sp-fact .v {
   font-weight: 600;
-  color: var(--ink);
+}
+.sp-set-section .sp-fact .v.is-code {
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.sp-set-form {
+  display: grid;
+}
+.sp-set-form > .sp-why {
+  padding-top: var(--s-3);
 }

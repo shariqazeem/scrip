@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint } from "@/lib/assets/registry";
 import { db } from "@/lib/db";
 import { intakes, runs } from "@/lib/db/schema";
@@ -19,6 +20,7 @@ const MAX_LINES = 40;
  * this route: the browser sends what the wallet signed.
  */
 export async function POST(req: NextRequest) {
+  if (MAINNET_PAUSED) return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   const owner = await currentOwner();
   if (!owner) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   let body: { label?: unknown; assetMint?: unknown; items?: unknown };

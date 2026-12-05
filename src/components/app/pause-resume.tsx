@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, TriangleAlert } from "lucide-react";
 import { useSession } from "@/lib/session/use-session";
+import { DEFAULT_ALLOWANCE_USDC } from "@/lib/rule/slice";
 import { signRuleAction } from "./sign-rule";
 
 /**
@@ -22,7 +23,8 @@ export function PauseResume({ state }: { state: string }) {
     if (!session.owner) return;
     setBusy(true);
     setWhy(null);
-    const r = await signRuleAction(session.owner, paused ? { action: "resume", allowanceUsdc: "1000000000" } : { action: "pause" });
+    // Resuming approves the same $200 every trust line promises, never more.
+    const r = await signRuleAction(session.owner, paused ? { action: "resume", allowanceUsdc: DEFAULT_ALLOWANCE_USDC.toString() } : { action: "pause" });
     setBusy(false);
     if (!r.ok) {
       if (r.why) setWhy(r.why);

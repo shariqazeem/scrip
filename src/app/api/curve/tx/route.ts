@@ -1,9 +1,14 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { CURVE_SAVERS } from "@/lib/paused";
 import { TOO_LONG, buildBuy, buildClaimCreator, buildGraduate, buildLaunch, buildSell, buildSwap } from "@/lib/curve/build";
 import { DEPLOYED } from "@/lib/curve/deployed";
+import { checkWords, hasWords } from "@/lib/curve/content";
+import { logoFromDataUrl, saveLaunchContent } from "@/lib/curve/content-store";
+import { launchFingerprint } from "@/lib/curve/fingerprint";
 import { launchAt } from "@/lib/curve/launches";
-import { isCurveStock } from "@/lib/curve/preset";
+import { isFeeChoice, kindForChoice } from "@/lib/curve/choice";
+import { type CurveKind, isCurveStock } from "@/lib/curve/preset";
 import { siteUrl } from "@/lib/site";
 import { connection } from "@/lib/solana/connection";
 
@@ -16,7 +21,15 @@ export const dynamic = "force-dynamic";
  * and never sends here. Every answer is ONE transaction, simulated first, or says why it cannot be.
  *
  *   { action: "swap", owner, stock, usd }                 USDC into the stock, the first of two approvals
- *   { action: "launch", owner, stock, kind?, name, symbol, mint, stockRaw? }   a first buy from stock held
+ *   { action: "launch", owner, stock, fees, feeTo?, name, symbol, mint, stockRaw?, words?, logo? }
+ *                                                         `fees` is who gets them ("me", "someone"
+ *                                                         with `feeTo` a wallet, "savers": `choice.ts`);
+ *                                                         a first buy from stock held; `words`
+ *                                                         { description, website, x, telegram } and
+ *                                                         `logo` (a data URL) are the launcher's own,
+ *                                                         stored before the answer and fixed by the
+ *                                                         fingerprint the token's address carries.
+ *                                                         A form from before 6 December sends `kind`
  *   { action: "buy", owner, pool, usd | stockRaw }        409 { swapFirst } when a USDC buy is too long
  *   { action: "sell", owner, pool, tokens }               tokens in the launch's base units
  *   { action: "graduate", owner, pool, firstNft, secondNft }   a full curve into DAMM v2; the two
@@ -67,18 +80,60 @@ export async function POST(req: NextRequest) {
     } catch {
       return NextResponse.json({ error: "The new token's address is missing." }, { status: 400 });
     }
-    const kind = body.kind === "demonstration" ? "demonstration" : "public";
+    // Who gets the fees decides the config; a page loaded before the choice existed sends `kind` instead.
+    let kind: CurveKind;
+    let feeTo: string | null = null;
+    if (isFeeChoice(body.fees)) {
+      const k = kindForChoice(DEPLOYED, body.stock, body.fees);
+      if (!k) return NextResponse.json({ error: "That choice isn't open in this stock yet. Reload the page to see what is." }, { status: 400 });
+      kind = k;
+      if (body.fees === "someone") {
+        feeTo = String(body.feeTo ?? "").trim();
+        if (!feeTo) return NextResponse.json({ error: "Paste the wallet that gets the fees." }, { status: 400 });
+      }
+    } else {
+      kind = body.kind === "demonstration" ? "demonstration" : "public";
+    }
     const config = DEPLOYED.configs[body.stock]?.[kind]?.address;
-    const built = await buildLaunch(conn, { owner, stock: body.stock, kind, config, table: DEPLOYED.lookupTable, name: String(body.name ?? ""), symbol: String(body.symbol ?? ""), mint, site: siteUrl(), firstStockRaw: stockRaw });
+    // The launcher's own picture and words, checked by the rule the form typed them against.
+    const words = checkWords(body.words && typeof body.words === "object" ? (body.words as Record<string, unknown>) : null);
+    if (!words.ok) return NextResponse.json({ error: words.why }, { status: 400 });
+    const logo = await logoFromDataUrl(body.logo);
+    if (!logo.ok) return NextResponse.json({ error: logo.why }, { status: 400 });
+    const fingerprint = hasWords(words.value) || logo.value ? launchFingerprint(mint.toBase58(), words.value, logo.value) : null;
+    const name = String(body.name ?? "");
+    const symbol = String(body.symbol ?? "");
+    const built = await buildLaunch(conn, { owner, stock: body.stock, kind, config, table: DEPLOYED.lookupTable, name, symbol, mint, site: siteUrl(), firstStockRaw: stockRaw, content: fingerprint, feeTo });
     if (!built.ok) return NextResponse.json({ error: built.why }, { status: 422 });
-    return NextResponse.json({ transactions: built.value.transactions, pool: built.value.pool, simulated: built.value.simulated, firstStockRaw: built.value.firstStockRaw.toString() });
+    if (fingerprint) {
+      // Stored before the wallet is asked: a token that names a fingerprint always finds it.
+      const saved = await saveLaunchContent(
+        {
+          v: 1,
+          fingerprint,
+          mint: mint.toBase58(),
+          pool: built.value.pool,
+          creator: owner.toBase58(),
+          stock: body.stock,
+          kind,
+          name: name.trim(),
+          symbol: symbol.trim().toUpperCase(),
+          ...words.value,
+          logo: Boolean(logo.value),
+          createdAt: Math.floor(Date.now() / 1000),
+        },
+        logo.value,
+      );
+      if (!saved.ok) return NextResponse.json({ error: saved.why }, { status: 503 });
+    }
+    return NextResponse.json({ transactions: built.value.transactions, pool: built.value.pool, simulated: built.value.simulated, firstStockRaw: built.value.firstStockRaw.toString(), kind, feeTo: built.value.feeTo });
   }
 
   if (body.action === "claim") {
     const found = await launchAt(conn, String(body.pool ?? ""));
     if (!found.ok) return NextResponse.json({ error: found.why }, { status: 503 });
     if (!found.value) return NextResponse.json({ error: "That is not a Scrip Curve launch." }, { status: 404 });
-    const built = await buildClaimCreator(conn, { owner, launch: found.value, table: DEPLOYED.lookupTable, planEscrow: DEPLOYED.plans[found.value.stock]?.escrow ?? null });
+    const built = await buildClaimCreator(conn, { owner, launch: found.value, table: DEPLOYED.lookupTable, planEscrow: CURVE_SAVERS ? (DEPLOYED.plans[found.value.stock]?.escrow ?? null) : null });
     if (!built.ok) return NextResponse.json({ error: built.why }, { status: 422 });
     return NextResponse.json({ transactions: built.value.transactions, simulated: built.value.simulated, amountRaw: built.value.amountRaw.toString(), toSavers: built.value.toSavers });
   }

@@ -29,7 +29,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { USDC_MINT, assetBySymbol } from "../src/lib/assets/registry";
 import { signInMessage } from "../src/lib/session/message";
 import { decodeBook } from "../src/lib/book/decode";
-import { enableRuleIxs, openBookIx, setAssetIx, usdcAta } from "../src/lib/rule/instructions";
+import { enableRuleIxs, openBookIx, openUsdcIfMissing, setAssetIx, usdcAta } from "../src/lib/rule/instructions";
 import { bookPda } from "../src/lib/solana/program";
 import { sendAndConfirm } from "@/lib/solana/confirm";
 import { makeConnection } from "@/lib/solana/make-connection";
@@ -77,16 +77,16 @@ async function start() {
   const floatLamports = BigInt(Math.round(Number(arg("float", "0.05")) * LAMPORTS_PER_SOL));
   const usdcMint = payInMint();
   const acct = await getAccount(conn, usdcAta(owner.publicKey, usdcMint), "confirmed", TOKEN_PROGRAM_ID).catch(() => null);
-  if (!acct) throw new Error(`${owner.publicKey.toBase58()} has no USDC account yet on ${CLUSTER}; receive any USDC first`);
   const sol = await conn.getBalance(owner.publicKey);
-  console.log(`${owner.publicKey.toBase58()} on ${CLUSTER}: ${sol / LAMPORTS_PER_SOL} SOL, $${Number(acct.amount) / 1e6} USDC (becomes the watermark)`);
+  // No USDC account yet: the same signature opens it, as the site's start does (`openUsdcIfMissing`).
+  console.log(`${owner.publicKey.toBase58()} on ${CLUSTER}: ${sol / LAMPORTS_PER_SOL} SOL, ${acct ? `$${Number(acct.amount) / 1e6} USDC (becomes the watermark)` : "no USDC account yet: this opens it"}`);
   const kindArg = arg("kind", "person");
   if (kindArg !== "person" && kindArg !== "org") throw new Error("--kind is person or org");
   const open = openBookIx({ owner: owner.publicKey, slug, asset, usdcMint, termsVersion: asset.issuer.name.includes("xStocks") ? 1 : 0, kind: kindArg });
   const on = enableRuleIxs({ owner: owner.publicKey, usdcMint, terms: { rateBps, escalateBps: 0, floorUsdc: 0n, capUsdc: 0n, toleranceBps: 100 }, allowanceUsdc: allowance, floatLamports });
   if (!open.ok) throw new Error(open.why);
   if (!on.ok) throw new Error(on.why);
-  const tx = new Transaction().add(open.value, ...on.value);
+  const tx = new Transaction().add(...openUsdcIfMissing(owner.publicKey, new PublicKey(usdcMint), acct !== null), open.value, ...on.value);
   tx.feePayer = owner.publicKey;
   const sig = await sendAndConfirm(conn, tx, [owner]);
   console.log(`@${slug}${kindArg === "org" ? " (an organisation)" : ""}: the rule is on at ${rateBps / 100}%, becomes ${asset.symbol}. ${sig}`);

@@ -28,6 +28,12 @@ export type CurveShape = {
   readonly marks: readonly CurveMark[];
   /** The graduation transaction, when there is one. */
   readonly graduated: { readonly at: number; readonly sig: string } | null;
+  /**
+   * Who launched it: the wallet that signed first (and paid) in the transaction that created the
+   * curve, when its history reaches back that far. Not the pool's creator, which a launch can hand
+   * to another wallet (its fee owner) in that same transaction.
+   */
+  readonly launcher: string | null;
 };
 
 type Segment = { lower: BN; upper: BN; liquidity: BN };
@@ -114,8 +120,10 @@ export async function curveShape(conn: Connection, launch: ChainLaunch): Promise
     );
     const marks: CurveMark[] = [];
     let graduated: CurveShape["graduated"] = null;
+    let launcher: string | null = null;
     for (const v of views) {
       if (!v || v.err) continue;
+      if (!launcher && v.logs.some((l) => l.startsWith("Program log: Instruction: InitializeVirtualPool"))) launcher = v.signers[0] ?? null;
       const i = v.keys.indexOf(vault);
       if (i < 0) continue;
       const pre = v.preTokenBalances.find((b) => b.accountIndex === i);
@@ -136,7 +144,7 @@ export async function curveShape(conn: Connection, launch: ChainLaunch): Promise
 
     const last = points[points.length - 1]!;
     const now = launch.migrated ? last : point(BN.min(BN.max(pool.poolState.sqrtPrice as BN, start), end));
-    const value: CurveShape = { points, threshold: last.quote, now, marks, graduated };
+    const value: CurveShape = { points, threshold: last.quote, now, marks, graduated, launcher };
     cache.set(key, { at: Date.now(), value });
     return ok(value);
   } catch (err) {

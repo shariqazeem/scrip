@@ -5,9 +5,9 @@
 **Stocks you own, from money already moving on Solana.**
 
 A slice of every USDC payment you receive becomes tokenized stock in your own wallet, by itself.
-Whoever pays you can match it, with a Plan the program enforces. And every token launched on
-**Scrip Curve**, a Meteora launch priced in a stock, pays a share of its trading fees into those
-matches. Three ways stock reaches a saver, one program, every step on a receipt anyone can open.
+Whoever pays you can match it, with a Plan the program enforces. And a token launched on
+**Scrip Curve**, a Meteora launch priced in a stock, can pay half of its trading fees into those
+matches: its launcher chooses who gets them. Three ways stock reaches a saver, one program, every step on a receipt anyone can open.
 
 > **Live on Solana mainnet since 21 September 2026 — [scrip.work](https://scrip.work)**
 >
@@ -51,12 +51,13 @@ decided to invest. Scrip is for the people who never will decide, so it asks onc
 3. **Get matched.** Whoever pays you can open a **Plan**: for every automatic save one of its
    people makes, the program adds a share in stock, capped each month, in its own transaction,
    never taken back. Live on mainnet since 8 October.
-4. **Launches fund the matches.** Anyone can launch a token on [Scrip Curve](https://scrip.work/curve/launch),
+4. **Launches can fund the matches.** Anyone can launch a token on [Scrip Curve](https://scrip.work/curve/launch),
    priced in the Nasdaq 100, the S&P 500, Tesla or Nvidia, on Meteora's Dynamic Bonding Curve.
-   Every buy pays in the stock and every trading fee is the stock; the savers' share goes from the
+   Every buy pays in the stock and every trading fee is the stock. The launcher chooses who gets
+   the fees: all to them, all to a wallet they name, or half to savers, whose share goes from the
    curve straight into the Scrip Plan in that stock, which adds it to members' automatic saves. At
    graduation the pool moves to Meteora's DAMM v2 with every position locked, and its fees keep
-   reaching the Plan. Live on mainnet since 10 October.
+   reaching whoever owned them. Live on mainnet since 10 October; the choice since 6 December.
 
 Saving once, without the automatic part, is a plain Jupiter swap into any of 98 tokenized stocks
 (xStocks, Ondo, Backpack), with a receipt read from the transaction:
@@ -76,7 +77,7 @@ a surface in this repository, not a claim.
 | 05 | arrive before the opening bell | `/floor` — the share of arrivals that settled while the NYSE was shut | most have: [`5h9QtobT…`](https://solscan.io/tx/5h9QtobTeBzNhvVzpPdL6MNLVRco6DJUx95L2HSmy6XQnbjTwGexXSPn3Q6E6vSNt1us4FxGuMCACfghNPdT5VnY) settled at 06:04 ET; the floor counts them live |
 | 06 | be given | `/claim/<payer>/<id>` — the recipient claims it into their own wallet | [`3tbreDda…`](https://solscan.io/tx/3tbreDdapAgVF7XdXGzucBiSAFK75x1xgHsALj2NVLcVRscX19J1x4J9LxZijTsh2337FRoRvWgjtWLmcMBan9vL) |
 | 07 | prove it was kept | `/ledger` — keep-rate measured on chain at 7 and 30 days | measured since 28 Sep 2026 |
-| 08 | price a launch whose fees pay savers | `/curve` — a token on Meteora priced in a stock; the savers' share of every fee goes to the Plan in it | [`3Jy7EWwi…`](https://solscan.io/tx/3Jy7EWwitrG5pzSWAt2gqGQ94UQdbx8BPEe8Z4kzBA4i3mdBH2KPkyKyVaraNUGrapcHan53RzHZHJCohhHtNbND), the first fee into the Plan [`65kYsghN…`](https://solscan.io/tx/65kYsghNWSXvyepvQyMV7tBiGgiFb4hXfGyqrdxfyaEKcTurBFhZHH2VAjcczoqYzvGe9HuYS9Ro1sVkgdwWJqVr) |
+| 08 | price a launch whose fees pay savers | `/curve` — a token on Meteora priced in a stock; when its launcher shares its fees, the savers' half goes to the Plan in it | [`3Jy7EWwi…`](https://solscan.io/tx/3Jy7EWwitrG5pzSWAt2gqGQ94UQdbx8BPEe8Z4kzBA4i3mdBH2KPkyKyVaraNUGrapcHan53RzHZHJCohhHtNbND), the first fee into the Plan [`65kYsghN…`](https://solscan.io/tx/65kYsghNWSXvyepvQyMV7tBiGgiFb4hXfGyqrdxfyaEKcTurBFhZHH2VAjcczoqYzvGe9HuYS9Ro1sVkgdwWJqVr) |
 
 01–07 are exercised by the on-chain battery (`npm run test:devnet`), and 08 by `npm run curve:rehearse`,
 which runs a launch's whole life on a local validator holding Meteora's mainnet programs. The mainnet column is
@@ -94,13 +95,14 @@ own. And a team can match what its people save with a Plan.
 npm install && npm run dev
 ```
 
-## Scrip Curve: launches that pay savers
+## Scrip Curve: launches priced in stocks
 
-A launch preset on Meteora's Dynamic Bonding Curve, live on [scrip.work/curve](https://scrip.work/curve),
-where the quote is a tokenized stock. Pick the stock, name the token, sign once; anyone can launch.
+Launch presets on Meteora's Dynamic Bonding Curve, live on [scrip.work/curve](https://scrip.work/curve),
+where the quote is a tokenized stock. Pick the stock, name the token, choose who gets the fees, sign
+once; anyone can launch. When a launch shares half with savers, its fees reach them like this:
 
 ```
-a trade on the curve       the buyer pays in the stock; the fee is the stock, 25% falling to 1% over the first hour
+a trade on the curve       the buyer pays in the stock; the fee is the stock, 25% falling to 1% in a minute
         │  Meteora DBC claim_trading_fee, receiver = that stock's Plan     one instruction, no wallet between
         ▼
 Scrip Plan escrow          the Plan's own account in that stock
@@ -116,9 +118,9 @@ at graduation              DBC → DAMM v2 (launch token / stock), every positio
 | | |
 | --- | --- |
 | Priced in | the Nasdaq 100, the S&P 500, Tesla or Nvidia (xStocks `QQQx`, `SPYx`, `TSLAx`, `NVDAx`), each badged by Meteora for DBC and DAMM v2, so anyone can launch in them |
-| Fee | 25% at launch, falling to 1% over the first hour, collected in the stock: a bot that buys first pays savers. The launcher's own first buy, in the launch transaction, pays 1% |
-| Who keeps it | Meteora keeps a fifth. Of the rest: on a public launch half to the launcher and half to the Plan; on a demonstration all of it to the Plan |
-| Graduation | a public launch at about $850 of the stock, which Meteora graduates by itself; a demonstration at about $15. Every position locked |
+| Fee | 25% at launch, falling to 1% in a minute (over an hour on launches before 6 December), collected in the stock: a bot that buys first pays whoever owns the fees. The launcher's own first buy, in the launch transaction, pays 1% |
+| Who keeps it | Meteora keeps a fifth. Of the rest, the launcher chooses: all to them; all to a wallet they name, made the pool's creator in the launch transaction; or half to them and half to the Plan. Launches before 6 December split it half and half; a demonstration gives all of it to the Plan |
+| Graduation | a new launch starts near $5,000 of market cap and graduates near $25,000, at 6 December's prices, and Meteora graduates it by itself; earlier launches at about $850 of the stock at 10 October's prices, graduated by Meteora or by anyone from the launch's page; a demonstration at about $15. Every position locked |
 | One approval | the launch, the token's metadata and a first buy paid in USDC (routed by Jupiter into the stock) fit one transaction with a lookup table; the token's key is made in the browser and signs after the wallet |
 | Read from the chain | every launch on every config (`getPoolsByConfig`), every fee into a Plan, each Plan's members and matches |
 
@@ -134,7 +136,7 @@ The whole of it, with the reasons for each number: [`docs/curve/README.md`](docs
 | **Assets** | Every payment saves into one of the eleven stocks a price can be verified for on Solana: the Nasdaq 100 (QQQx, the default), the S&P 500 (SPYx), Oro GOLD and single-name xStocks. Saving once reaches 98 tokenized stocks from three issuers, each with a route Jupiter quotes. Every mint read off mainnet, issuer powers on every row |
 | **Prices** | Pyth, on chain, fully verified, under ten minutes old, confidence under 1% — enforced by the program. Pyth stopped pushing equity prices on chain around 28 September; Scrip's servers now post a fully verified update themselves when a save needs one, from a Pyth API key entitled today to the Nasdaq 100, Tesla, gold and USDC (a trial that runs to about 21 October). When no price can be verified — at a weekend, or for a stock the key does not cover — an arrival waits in the wallet as USDC and the page says so. Saving once needs no oracle |
 | **Routing** | Jupiter, as top-level instructions the program makes atomic without a CPI |
-| **Launches** | Scrip Curve on Meteora DBC, then DAMM v2 at graduation: a public config in each of the four stocks and a demonstration config in the Nasdaq 100, a Scrip Plan in each stock as the fee receiver, a lookup table so a launch with its first buy is one transaction. Scrip's servers claim every launch's fees into its Plan every 30 minutes |
+| **Launches** | Scrip Curve on Meteora DBC, then DAMM v2 at graduation: three configs in each of the four stocks (keep every fee, half to savers, and the first public preset) and a demonstration config in the Nasdaq 100, a Scrip Plan in each stock as the savers' fee receiver, a lookup table so a launch with its first buy is one transaction. Scrip's servers claim the savers' share of every launch that shares its fees into its Plan every 30 minutes |
 | **Automatic saving** | Scrip saves within seconds of a payment; every save is one transaction the program verifies, or nothing moves |
 | **Tests** | the offline suite; 43 Rust unit tests; a live registry battery against mainnet; a 20-test on-chain battery, on devnet or a local validator with Pyth's accounts cloned; `npm run curve:rehearse`, a launch's whole life (configs, Plans, launches in two stocks, buys, a sale, fees into each Plan, graduation, the graduated pool's fees) on a local validator holding Meteora's mainnet programs |
 

@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, TriangleAlert } from "lucide-react";
+import { nameOf } from "@/lib/save/names";
 import { usd } from "@/lib/format";
 import { findAccount, fromBase64, signAll, toBase64 } from "@/lib/wallet/client";
+import { CutButton, CutLink } from "@/components/brand/cut-button";
+import { PayLine } from "@/components/org/pay-line";
 import { useTxToast } from "@/components/toast/use-tx-toast";
 
 /**
@@ -112,9 +115,9 @@ export function RunBuilder({ owner, cluster }: { owner: string; cluster: string 
             </p>
           </div>
           <div className="sp-actions">
-            <button type="button" className="sp-action is-primary is-big" disabled={items.length === 0 || phase === "building"} onClick={() => void build()}>
+            <CutButton disabled={items.length === 0 || phase === "building"} onClick={() => void build()}>
               {phase === "building" ? "Quoting every line…" : "Review the run"}
-            </button>
+            </CutButton>
           </div>
         </>
       ) : (
@@ -123,38 +126,40 @@ export function RunBuilder({ owner, cluster }: { owner: string; cluster: string 
             <span>
               {review.label || "The run"} · {buildable} of {review.lines.length} ready{failed > 0 ? `, ${failed} cannot be built` : ""}
             </span>
-            <span className="mono">run {review.runId.slice(0, 8)}</span>
+            <span>run {review.runId.slice(0, 8)}</span>
           </p>
-          <div style={{ overflowX: "auto" }}>
-            <table className="sp-run-table">
-              <thead>
-                <tr>
-                  <th>To</th>
-                  <th className="num">Amount</th>
-                  <th className="num">In stock</th>
-                  <th>Lands</th>
-                  <th>Reason</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {review.lines.map((l, i) => {
-                  const s = sent.find((x) => x.releaseId === l.releaseId);
-                  return (
-                    <tr key={i}>
-                      <td className="mono">{l.handle ? `@${l.handle}` : l.owner ? `${l.owner.slice(0, 6)}…` : l.to}</td>
-                      <td className="num">{Number.isFinite(l.dollars) ? usd(l.dollars) : "—"}</td>
-                      <td className="num">{l.units && l.symbol ? `${(Number(l.units) / 10 ** 8).toFixed(4)} ${l.symbol}` : `${l.stockBps / 100}%`}</td>
-                      <td>{l.error ? "" : l.hasBook ? "now" : "escrow, to claim"}</td>
-                      <td>{l.reason}</td>
-                      <td className={l.error || s?.error ? "err" : s?.signature ? "ok" : ""}>
-                        {l.error ?? s?.error ?? (s?.signature ? <Link href={`/receipt/${s.signature}`}>settled</Link> : phase === "sending" ? "sending…" : "ready")}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="sp-org-rows">
+            {review.lines.map((l, i) => {
+              const sInfo = sent.find((x) => x.releaseId === l.releaseId);
+              const ok = Number.isFinite(l.dollars);
+              const stockUsd = ok ? (l.dollars * l.stockBps) / 10000 : 0;
+              const state = l.error ?? sInfo?.error ?? (sInfo?.signature ? null : phase === "sending" ? "sending…" : "ready");
+              return (
+                <PayLine
+                  key={i}
+                  who={l.handle ? `@${l.handle}` : l.owner ? `${l.owner.slice(0, 6)}…` : l.to}
+                  why={l.reason || undefined}
+                  label="Pays"
+                  amount={ok ? usd(l.dollars) : "—"}
+                  stock={ok ? usd(stockUsd) : null}
+                  stockName={l.symbol ? nameOf(l.symbol) : null}
+                  sub={
+                    <>
+                      {l.units && l.symbol ? `${(Number(l.units) / 10 ** 8).toFixed(4)} ${l.symbol} · ` : `${l.stockBps / 100}% in stock · `}
+                      {l.error ? "" : l.hasBook ? "lands now" : "escrow, to claim"}
+                      {" · "}
+                      {state ? <span className={l.error || sInfo?.error ? "sp-down" : ""}>{state}</span> : <Link href={`/receipt/${sInfo!.signature}`}>settled</Link>}
+                    </>
+                  }
+                />
+              );
+            })}
+          </div>
+          <div className="sp-paytotal">
+            <span>
+              <span className="sp-label">Total</span> <span className="big">{usd(review.lines.reduce((n, l) => n + (l.transactionBase64 && Number.isFinite(l.dollars) ? l.dollars : 0), 0))}</span>
+            </span>
+            <span className="of">{usd(review.lines.reduce((n, l) => n + (l.transactionBase64 && Number.isFinite(l.dollars) ? (l.dollars * l.stockBps) / 10000 : 0), 0))} of it in stock</span>
           </div>
           {phase === "sending" || phase === "done" ? (
             <div className="sp-progress">
@@ -168,18 +173,17 @@ export function RunBuilder({ owner, cluster }: { owner: string; cluster: string 
           ) : null}
           <div className="sp-actions">
             {phase !== "done" ? (
-              <button type="button" className="sp-action is-primary is-big" disabled={buildable === 0 || phase === "signing" || phase === "sending"} onClick={() => void signAndSendAll()}>
-                {phase === "signing" ? "Waiting for your wallet…" : phase === "sending" ? "Sending…" : `Sign ${buildable} payment${buildable === 1 ? "" : "s"} at once`}
-              </button>
+              <CutButton disabled={buildable === 0 || phase === "signing" || phase === "sending"} onClick={() => void signAndSendAll()}>
+                {phase === "signing" ? "Waiting for your wallet…" : phase === "sending" ? "Sending…" : `Pay ${buildable} ${buildable === 1 ? "person" : "people"}`}
+              </CutButton>
             ) : (
-              <Link href={`/run/${review.runId}`} className="sp-action is-primary is-big">
-                Open the run page
-              </Link>
+              <CutLink href={`/run/${review.runId}`}>Open the run page</CutLink>
             )}
-            <button type="button" className="sp-action is-quiet" disabled={phase === "signing" || phase === "sending"} onClick={() => { setReview(null); setSent([]); setPhase("idle"); }}>
+            <CutButton quiet inline disabled={phase === "signing" || phase === "sending"} onClick={() => { setReview(null); setSent([]); setPhase("idle"); }}>
               Edit the lines
-            </button>
+            </CutButton>
           </div>
+          <p className="sp-org-foot">One signature. One receipt each, with its reason.</p>
           {why ? (
             <p className="sp-why is-err">
               <TriangleAlert size={14} strokeWidth={2} aria-hidden /> {why}

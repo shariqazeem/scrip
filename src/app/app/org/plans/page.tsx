@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicKey } from "@solana/web3.js";
+import { StockTile } from "@/components/org/stock-tile";
 import { PageFrame } from "@/components/app/page-frame";
 import { SignInPanel } from "@/components/app/savings-home";
 import { SignOut } from "@/components/auth/connect";
@@ -58,7 +59,7 @@ export default async function PlansPage() {
     <PageFrame
       eyebrow="Pay in stock"
       title="Match what your people save."
-      sub="A Plan adds a share of every automatic save your people make, in stock, from an escrow only the program can pay out of: capped per person each month, paid right after each save, never taken back."
+      sub="Part of every automatic save, added in stock. Capped each month, paid right after the save, never taken back."
       actions={<SignOut />}
     >
       <div className="sp-plan">
@@ -87,16 +88,23 @@ function PlanCard({ plan: p, members, asks, owner, net, priceUsd }: { plan: Plan
   return (
     <article className="sp-plan-card">
       <header className="sp-plan-head">
-        <div>
-          <p className="sp-plan-name">{p.name ?? "A Plan"}</p>
-          <p className="sp-plan-terms">
-            Adds {p.matchBps / 100}% of every automatic save, in {name}, up to {usdc(p.monthlyCapUsdc)} a person each month.
-          </p>
+        <div className="sp-plan-title">
+          <StockTile mint={p.asset} name={name} size={40} />
+          <div>
+            <p className="sp-plan-name">{p.name ?? "A Plan"}</p>
+            <p className="sp-plan-terms">
+              In {name}, up to {usdc(p.monthlyCapUsdc)} a person each month.
+            </p>
+          </div>
         </div>
         <a className="sp-plan-addr" href={explorerUrl("address", p.pda)}>
           {short(p.pda)}
         </a>
       </header>
+      <div className="sp-cut sp-plan-slab" aria-label={`Adds ${p.matchBps / 100}% of each save`}>
+        <span className="sp-cut-slab">Each save</span>
+        <span className="sp-cut-slice is-added">Adds {p.matchBps / 100}% of each save</span>
+      </div>
       <dl className="sp-plan-figs">
         <div>
           <dt>In the escrow</dt>

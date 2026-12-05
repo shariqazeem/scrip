@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Row, SiteFrame, SiteSection } from "@/components/site/site-frame";
 
-export const metadata: Metadata = { title: "Company", description: "Scrip is where income becomes ownership: every payment, whoever pays you, and every launch on Scrip Curve. The manifesto, the eight firsts, and who builds this." };
+export const metadata: Metadata = { title: "Company", description: "Scrip is where income becomes ownership: every payment, whoever pays you, and launches on Scrip Curve. The manifesto, the eight firsts, and who builds this." };
 
 const FIRSTS = [
   ["A stock can be paid", "Pay in stock; the rule", "/teams"],
@@ -37,7 +37,7 @@ export default function CompanyPage() {
         <p className="sp-body">Shariq. The founder&rsquo;s own rule runs on the wallet he is paid to, and Scrip pays its own bounties in stock through <Link href="/@scrip" className="sp-inline-link">@scrip</Link>. Every payment Scrip makes is on that page, labelled as Scrip&rsquo;s.</p>
       </SiteSection>
       <SiteSection label="Where it goes">
-        <p className="sp-body">Rules on income. A stock slice is the first rule; the same standing instruction later routes a slice into a mix, a reserve or a set-aside, for a person, a grant program or an agent&rsquo;s treasury. Each step is the rule with one more destination, never a new product. Beyond income, any money already moving on Solana can become somebody&rsquo;s savings: Plans match what people save, and Scrip Curve sends a share of every launch&rsquo;s trading fees into those Plans.</p>
+        <p className="sp-body">Rules on income. A stock slice is the first rule; the same standing instruction later routes a slice into a mix, a reserve or a set-aside, for a person, a grant program or an agent&rsquo;s treasury. Each step is the rule with one more destination, never a new product. Beyond income, any money already moving on Solana can become somebody&rsquo;s savings: Plans match what people save, and a launch on Scrip Curve can send half of its trading fees into those Plans.</p>
       </SiteSection>
       <div className="sp-hero-cta">
         <Link href="/security" className="sp-btn">

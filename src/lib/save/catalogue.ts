@@ -97,10 +97,10 @@ type Row = (typeof data.stocks)[number];
 
 /**
  * The six a person sees before they search, in this order, with the default selected. The
- * default is the registry's (`DEFAULT_ASSET_SYMBOL`, and why it is the Nasdaq 100): a save made
+ * default is the registry's (`DEFAULT_ASSET_SYMBOL`, and why it is the S&P 500): a save made
  * with the default, then "do this with every payment", must land on something that settles.
  */
-export const FEATURED_SYMBOLS = ["QQQx", "SPYx", "NVDAx", "AAPLx", "MSFTx", "TSLAx"] as const;
+export const FEATURED_SYMBOLS = ["SPYx", "QQQx", "NVDAx", "AAPLx", "MSFTx", "TSLAx"] as const;
 export const DEFAULT_STOCK_SYMBOL = DEFAULT_ASSET_SYMBOL;
 
 /** A route that moves the price more than this at $100 is too thin to offer a saver. */

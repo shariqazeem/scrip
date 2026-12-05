@@ -1,8 +1,10 @@
-# Scrip Curve — launch a token priced in a stock; its fees match savers
+# Scrip Curve — launch a token priced in a stock; keep its fees, send them to anyone, or share half with savers
 
 A launch preset on Meteora's Dynamic Bonding Curve, live on scrip.work, where the quote is a
 tokenized stock: the Nasdaq 100, the S&P 500, Tesla or Nvidia (xStocks `QQQx`, `SPYx`, `TSLAx`,
-`NVDAx`). Every buy pays in the stock and every trading fee is stock. The savers' share of each fee
+`NVDAx`). Every buy pays in the stock and every trading fee is stock. Since 6 December 2026 the
+launcher chooses who gets the fees after Meteora's fifth, the way pump.fun lets a creator: all of
+them, all of them to a wallet they name, or half, with the other half to savers. The savers' share
 goes straight from the curve into a **Scrip Plan in the same stock**, and the Plan, enforced by
 Scrip's Solana program, matches real people's automatic savings from it. At graduation the pool
 moves to Meteora DAMM v2 as launch token / stock, all liquidity locked, and its fees keep reaching
@@ -14,7 +16,7 @@ the Plan.
 ## The money trail
 
 ```
-a trade on the curve          fee charged in the stock (25% → 1% over the first hour)
+a trade on the curve          fee charged in the stock (25% → 1% in the first minute; the first preset: the first hour)
         │
         ▼  Meteora DBC claim_trading_fee, receiver = that stock's Plan   one instruction, no wallet between
 Scrip Plan escrow             the Plan PDA's own account in that stock
@@ -28,6 +30,9 @@ at graduation                 DBC → DAMM v2 (launch token / stock), every posi
         └─ DBC withdraw_migration_fee → forwarded to the Plan          the partner's 2% graduation fee
 ```
 
+On a launch that keeps every fee ("All to me", "To someone else") none of this runs: the fee is the
+creator's, claimed from the launch's page, and at graduation every locked position is the creator's.
+
 The fee claimer is Scrip's saving service. Every 30 minutes it walks **every launch on every Scrip
 Curve config, read from the chain** (`launchesOnChain`: `getPoolsByConfig` for each config, names
 from each token's Metaplex metadata), because anyone can launch on a config, from scrip.work or with
@@ -40,11 +45,12 @@ the Plan by itself, with no signer to trust, is the next step.
 | | |
 | --- | --- |
 | `/curve` | every launch with its progress to graduation, the money trail, each stock's Plan and every fee that reached it, the preset, the proof |
-| `/curve/launch` | the stock, a name and a symbol, who keeps the fee, an optional first buy in USDC; one approval |
+| `/curve/launch` | the stock, a name and a symbol, who gets the fees (all to the launcher, all to a wallet they name, or half to savers; `lib/curve/choice.ts`), an optional first buy in USDC; one approval. A wallet named for the fees becomes the pool's creator in the launch transaction (Meteora's `transfer_pool_creator`) and claims for itself |
 | `/curve/<pool>` | a launch read from the chain: its curve drawn (the price path, every real trade, the graduation), progress, the fee this second, the savers' share waiting; buy with USDC, sell for the stock; once the curve is full, graduate it (`buildGraduate`, the two position NFT keys made in the browser and signing after the wallet); the launcher's own share, claimed to their wallet in one approval (`buildClaimCreator`; on a demonstration, to the Plan) |
 | `/api/curve/tx` | builds a launch, a buy or a sale (`src/lib/curve/build.ts`), simulated before the wallet is asked |
 | `/api/curve/send` | relays what the wallet (and, for a launch, the new token's own key) signed; only DBC, DAMM v2 or Jupiter transactions |
-| `/api/curve/meta`, `/api/curve/icon` | a token's metadata and image, made by Scrip from its name, symbol and stock: no uploads, no free text |
+| `/api/curve/meta`, `/api/curve/icon` | a token's metadata and image, made by Scrip from its name, symbol and stock; since 3 Dec 2026 with the launcher's own picture, description, website, X and Telegram when they added any (`lib/curve/content.ts`) |
+| `/api/curve/logo/<fingerprint>` | the launcher's picture, drawn again by Scrip as a 512 px PNG; kept with their words in `var/launch-content.<cluster>/`, fixed by the fingerprint (`c=`) in the token's metadata address, hidden by `lib/curve/hidden.ts` |
 
 A launch's mint key is made in the browser and signs **after** the wallet, so the wallet sees the
 transaction first and can add its own checks (Phantom's Lighthouse), and the server never holds it.
@@ -71,10 +77,11 @@ refused: a launch is a token priced in a stock, not a share of it.
 | | |
 | --- | --- |
 | Quote | `QQQx`, `SPYx`, `TSLAx`, `NVDAx`: Token-2022, 8 decimals, issued by Backed (xStocks) |
-| Fee | exponential schedule 25% → 1% over 3,600 s (60 periods), dynamic fee on, collected in the quote. An early bot pays the savers; a holder does not |
-| Who keeps it | Meteora keeps 20% of each fee. Public: of the rest, half to the launcher, half to the Plan. Demonstration: all of the rest to the Plan |
+| Fee | exponential schedule 25% → 1%: over 60 s (6 periods) on `all` and `half`, the launcher's own first buy at 1% (`enableFirstSwapWithMinFee`); over 3,600 s (60 periods) on the first preset, `public` and `demonstration`. Dynamic fee on, collected in the quote. An early bot pays the fee's owners; a holder does not |
+| Who keeps it | Meteora keeps 20% of each fee. `all`: the rest to the pool's creator, the launcher or the wallet they named. `half` and `public`: half to the creator, half to the Plan. `demonstration`: all of the rest to the Plan |
+| Size (`all`, `half`) | starts near $5,000 of market cap and graduates near $25,000, set at 6 December's prices (`MARKET_CAP`): 11.97 QQQx, 10.73 SPYx, 19.12 TSLAx, 58.30 NVDAx raised, ten times what Meteora's keepers need. The raise is rounded to a hundredth of the stock (`launchRaise`): Meteora's program rounds the 2% graduation fee up, its SDK's validator rounds it down, and the SDK's own `buildCurveWithMarketCap` made configs the program refused (`InvalidTokenSupply`, simulated on 6 December); `preset.test.ts` runs the program's arithmetic |
 | Graduation | public about $850 of the stock (1.15 QQQx, 1.1 SPYx, 2.25 TSLAx, 3.75 NVDAx at 10 October's prices), above the $750 Meteora's own migration keepers need for a stock quote, so Meteora graduates it (its docs: both migration keepers "migrate Stock Token quote pairs when the threshold is at least 750 USD equivalent"); a demonstration about $15, which Meteora's keepers skip, graduated by anyone from its page on scrip.work (one approval, about 0.025 SOL of the new pool's rent; 0.0238 simulated for DEMO1) or with `curve.ts migrate`. 2% graduation fee; DAMM v2 collecting in the quote |
-| Liquidity | partner and creator positions 100% permanently locked |
+| Liquidity | every position permanently locked at graduation: all of it the creator's on `all`, half each otherwise |
 | Token | SPL, 6 decimals, 1B supply, immutable metadata, no mint authority |
 
 ## Set it up, then launch from the site
@@ -84,7 +91,15 @@ npx tsx --conditions=react-server scripts/curve.ts setup --keypair <sponsor key>
 ```
 
 opens a Plan in each stock and a public config in each, plus a demonstration config in the Nasdaq
-100, every step simulated first and recorded in `src/lib/curve/deployed.json`. Then launch on
+100, every step simulated first and recorded in `src/lib/curve/deployed.json`.
+
+```bash
+npx tsx --conditions=react-server scripts/curve.ts fee-configs --keypair <sponsor key>
+```
+
+makes the fee choice's eight configs (`all` and `half` in each stock, about 0.006 SOL of rent each)
+and adds them to the launch lookup table; the site offers a choice in a stock once its config is
+recorded. `--dry-run` simulates every step and sends nothing. Then launch on
 scrip.work/curve/launch, or with `curve.ts launch`, which builds the very transaction the site
 does. `curve.ts buy | sell | migrate | fees | status` cover the rest.
 

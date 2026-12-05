@@ -1,0 +1,421 @@
+/**
+ * market-table.css — the price table the Market, Your stocks and /assets share.
+ *
+ * A quiet table: a square logo tile, the real name with its token and what it is in small type,
+ * a display price with today's move (▲ green, ▼ red), and one column that is YOURS: the dollars
+ * this wallet holds, in a filled plum cell, units small beneath. Ruled rows, hard corners, no
+ * cards. Every value is a token from tokens.css.
+ */
+.sp-mk {
+  --yours: 104px;
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+.sp-mk-table {
+  min-width: 0;
+}
+.sp-mk-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--yours);
+  align-items: end;
+  column-gap: var(--s-3);
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-mk-head > :nth-child(2) {
+  text-align: right;
+}
+.sp-mk-head > :nth-child(3) {
+  text-align: right;
+  padding-right: var(--s-3);
+}
+.sp-mk-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-mk-rows > li {
+  border-bottom: var(--rule) solid var(--line);
+}
+
+/* One row: the whole of it is the target. */
+.sp-mk-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto var(--yours);
+  align-items: center;
+  column-gap: var(--s-3);
+  width: 100%;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--plum);
+  text-align: left;
+  text-decoration: none;
+}
+button.sp-mk-row,
+a.sp-mk-row {
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-cut);
+}
+button.sp-mk-row:hover,
+.sp-mk a.sp-mk-row:hover {
+  background: var(--mist);
+  color: var(--plum);
+  text-decoration: none;
+}
+.sp-mk a.sp-mk-row {
+  color: var(--plum);
+}
+.sp-mk-row:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: -2px;
+}
+.sp-mk-id {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sp-mk-name {
+  font-size: var(--t-row);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-mk-sub {
+  font-size: var(--t-small);
+  line-height: 1.2;
+  color: var(--plum-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-mk-px {
+  display: grid;
+  gap: 3px;
+  justify-items: end;
+  text-align: right;
+  white-space: nowrap;
+}
+.sp-mk-px .p {
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.sp-mk-px .m {
+  font-size: var(--t-small);
+  line-height: 1.2;
+}
+.sp-mk-px .none {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+
+/* YOURS. Held: a filled plum cell, dollars first, units small. Not held: the one word that says
+   what a tap does. */
+.sp-mk-yours {
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 3px;
+  min-width: 0;
+  padding: var(--s-2) var(--s-3);
+  text-align: right;
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  white-space: nowrap;
+}
+.sp-mk-yours.is-held {
+  background: var(--plum);
+  color: var(--white);
+  /* a hair of white between two filled cells, so each row's cell is its own */
+  box-shadow: inset 0 calc(var(--rule) * -1) 0 var(--white);
+}
+.sp-mk-yours .usd {
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.sp-mk-yours .units {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-label);
+  font-weight: 500;
+  color: var(--on-plum-soft);
+}
+.sp-mk-yours.is-act {
+  justify-items: center;
+  text-align: center;
+}
+.sp-mk-yours.is-quiet {
+  font-weight: 500;
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+/* A fact that stands where "yours" would: the default, the pay-in asset. */
+.sp-mk-yours.is-cut {
+  background: var(--cut);
+  justify-items: center;
+  text-align: center;
+  box-shadow: inset 0 calc(var(--rule) * -1) 0 var(--white);
+}
+
+/* A letter tile, for a launch: it has no issuer's logo. */
+.sp-mk-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--mist);
+  font-size: var(--t-row);
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  color: var(--plum);
+}
+
+/* One compact line per stock, and everything else behind one word. */
+.sp-mk-more {
+  padding: 0 0 var(--s-3) calc(40px + var(--s-3));
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+.sp-mk-more p {
+  margin: 0;
+  max-width: 72ch;
+}
+.sp-mk-more details {
+  margin-top: var(--s-1);
+}
+.sp-mk-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.sp-mk-more summary::-webkit-details-marker {
+  display: none;
+}
+.sp-mk-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s-1) var(--s-4);
+  margin: var(--s-2) 0 0;
+}
+.sp-mk-facts dt {
+  color: var(--plum-soft);
+}
+.sp-mk-facts dd {
+  margin: 0;
+  color: var(--plum);
+  overflow-wrap: anywhere;
+}
+.sp-mk-facts .addr {
+  font-family: var(--font-code);
+}
+@media (max-width: 520px) {
+  .sp-mk-more {
+    padding-left: 0;
+  }
+  .sp-mk-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .sp-mk-facts dd {
+    margin-bottom: var(--s-2);
+  }
+}
+
+/* ── the pieces around a table ─────────────────────────────────────── */
+.sp-mk-section {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.sp-mk-note {
+  margin: 0;
+  max-width: 72ch;
+  font-size: var(--t-small);
+  line-height: 1.55;
+  color: var(--plum-soft);
+}
+.sp-mk-note strong {
+  color: var(--plum);
+}
+.sp-page .sp-mk a.sp-mk-link,
+.sp-mk-link {
+  font: inherit;
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.sp-mk-empty {
+  margin: 0;
+  padding: var(--s-5) 0;
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 60ch;
+}
+.sp-mk-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-bottom: var(--rule) solid var(--line);
+  background: none;
+  font: inherit;
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  cursor: pointer;
+}
+.sp-mk-all:hover {
+  background: var(--mist);
+}
+
+/* The search: one outlined field over the table. */
+.sp-mk-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 48px;
+  padding: 0 var(--s-4);
+  border: var(--rule) solid var(--plum);
+  background: var(--white);
+  color: var(--plum);
+}
+.sp-mk-search:focus-within {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+.sp-mk-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px; /* under 16 a phone zooms the page on focus */
+  font-weight: 500;
+  color: var(--plum);
+}
+.sp-mk-search input::placeholder {
+  color: var(--plum-soft);
+}
+.sp-mk-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* The total over a wallet's table. */
+.sp-mk-total {
+  display: grid;
+  gap: var(--s-2);
+}
+.sp-mk-total .fig {
+  margin: 0;
+  font-size: clamp(40px, 11vw, var(--t-hero));
+  line-height: 1;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-mk-total .fig.is-quiet {
+  font-size: var(--t-title);
+}
+.sp-mk-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  margin: 0;
+  border: var(--rule) solid var(--plum);
+}
+.sp-mk-strip > div {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  min-width: 0;
+}
+.sp-mk-strip > div + div {
+  border-left: var(--rule) solid var(--plum);
+}
+.sp-mk-strip > div.is-added {
+  background: var(--blush);
+}
+.sp-mk-strip dd {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+
+@media (max-width: 400px) {
+  .sp-mk {
+    --yours: 92px;
+  }
+  .sp-mk-name {
+    font-size: 16px;
+  }
+  .sp-mk-row,
+  .sp-mk-head {
+    column-gap: var(--s-2);
+  }
+}
+@media (min-width: 900px) {
+  .sp-mk {
+    --yours: 148px;
+  }
+  .sp-mk-row {
+    column-gap: var(--s-5);
+    min-height: 68px;
+  }
+  .sp-mk-px .p {
+    font-size: var(--t-row);
+  }
+}
+
+/* Said to a screen reader, not drawn: "up", "down" beside an arrow. */
+.sp-mk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The page's own "How it works" drawers sit flush with the table, not under a tile. */
+.sp-mk-more.is-page {
+  padding: 0;
+}
+.sp-mk-more.is-page details p {
+  margin-top: var(--s-1);
+}
+.sp-mk-more .addr {
+  font-family: var(--font-code);
+}

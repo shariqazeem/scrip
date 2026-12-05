@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint, defaultAsset } from "@/lib/assets/registry";
 import { acceptMemberIx, closePlanIx, removeMemberIx, validateTerms } from "@/lib/plan/instructions";
 import { INVITES_PER_TX, buildInvites, buildOpenPlan, buildSingle, buildTopUp } from "@/lib/plan/build";
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
   } catch {
     return fail("That request could not be read.", 400);
   }
+  // Paused: a sponsor can still take members out and close a Plan, which only returns money.
+  if (MAINNET_PAUSED && body.action !== "remove" && body.action !== "close") return fail(PAUSED_ERROR, 503);
   const signer = new PublicKey(me);
 
   if (body.action === "open") {

@@ -1,0 +1,178 @@
+/**
+ * count.css — /curve/count, who really bought, in the flagship identity. The figure is the count of
+ * buyers, wide and alone; every buyer is a ruled row with its verdict and the transaction it rests
+ * on. The cut marks only the counted rows (a fill, never text). Aliases only: every value is a token
+ * from src/styles/tokens.css; the page's frame and facts come from curve.css.
+ */
+
+.sp-ct {
+  --ct-gap: var(--s-8);
+}
+
+/* ── the figure ──────────────────────────────────────────────────────── */
+.sp-ct-head {
+  margin: var(--s-6) 0 var(--ct-gap);
+  max-width: 64ch;
+}
+.sp-ct-figure {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-3);
+}
+.sp-ct-n {
+  font: var(--weight-figure) var(--fs-figure) / 0.9 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-ct-unit {
+  font: var(--weight-figure) var(--t-row) / 1.2 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+}
+.sp-ct-say {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+/* ── sections ────────────────────────────────────────────────────────── */
+.sp-ct-sec {
+  margin: 0 0 var(--ct-gap);
+  max-width: var(--measure-wide);
+}
+.sp-ct-sec > .sp-cv-fine {
+  margin-top: var(--s-3);
+}
+
+/* ── every buyer, launch by launch ──────────────────────────────────── */
+.sp-ct-launches,
+.sp-ct-buyers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sp-ct-launch {
+  padding: var(--s-4) 0 var(--s-5);
+  border-top: var(--rule) solid var(--plum);
+}
+.sp-ct-launch-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  margin: 0 0 var(--s-3);
+}
+.sp-ct.sp-ct a.sp-ct-sym {
+  font: var(--weight-figure) var(--t-row) / 1.2 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.sp-ct.sp-ct a.sp-ct-sym:hover {
+  text-decoration: underline;
+}
+.sp-ct-meta {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-ct-launch > .sp-cv-fine {
+  margin: 0 0 var(--s-3);
+}
+
+.sp-ct-buyer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-1);
+  padding: var(--s-3) 0 var(--s-3) var(--s-4);
+  border-bottom: var(--rule) solid var(--line);
+  position: relative;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+/* The counted rows carry the cut: a fill down their left edge, never text. */
+.sp-ct-buyer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--s-3);
+  bottom: var(--s-3);
+  width: 6px;
+  background: var(--mist);
+}
+.sp-ct-buyer.is-counted::before {
+  background: var(--cut);
+}
+.sp-ct-buyer.is-new::before {
+  background: var(--blush);
+}
+.sp-ct.sp-ct a.sp-ct-addr {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.sp-ct-kind {
+  font-size: var(--t-label);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.sp-ct-why {
+  color: var(--plum);
+}
+.sp-ct-when {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+@media (min-width: 768px) {
+  .sp-ct-buyer {
+    grid-template-columns: 9.5rem 13rem minmax(0, 1fr);
+    grid-template-areas:
+      "addr kind why"
+      "addr kind when";
+    column-gap: var(--s-4);
+    align-items: baseline;
+  }
+  .sp-ct.sp-ct a.sp-ct-addr {
+    grid-area: addr;
+  }
+  .sp-ct-kind {
+    grid-area: kind;
+  }
+  .sp-ct-why {
+    grid-area: why;
+  }
+  .sp-ct-when {
+    grid-area: when;
+  }
+}
+
+/* ── launches with no trade yet ─────────────────────────────────────── */
+.sp-ct-quiet {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.8;
+}
+
+/* ── the method ─────────────────────────────────────────────────────── */
+.sp-ct-method .sp-cv-note {
+  margin: 0 0 var(--s-3);
+}
+.sp-ct-rules,
+.sp-ct-limits {
+  margin: 0 0 var(--s-5);
+  padding-left: var(--s-5);
+  max-width: 72ch;
+  font-size: var(--t-body);
+  line-height: 1.55;
+}
+.sp-ct-rules li,
+.sp-ct-limits li {
+  margin: 0 0 var(--s-2);
+}
+.sp-ct-rules strong {
+  font-weight: 700;
+}

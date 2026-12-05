@@ -1,5 +1,6 @@
 "use client";
 
+import { CutButton } from "@/components/brand/cut-button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, TriangleAlert } from "lucide-react";
@@ -49,9 +50,9 @@ export function OpenOrg({ owner }: { owner: string }) {
         <span>This organisation is not a US person, and understands xStocks are tracker certificates issued by Backed whose issuer can freeze and move them.</span>
       </label>
       <div className="sp-actions">
-        <button type="button" className="sp-action is-primary is-big" disabled={busy || !check.ok || !attest || done} onClick={() => void open()}>
+        <CutButton type="button" disabled={busy || !check.ok || !attest || done} onClick={() => void open()}>
           {busy ? "Waiting for your wallet…" : done ? "Opened" : "Open the organisation page"}
-        </button>
+        </CutButton>
       </div>
       {why ? (
         <p className="sp-why is-err">

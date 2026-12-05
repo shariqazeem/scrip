@@ -13,6 +13,20 @@ import { type Outcome, held, ok } from "@/lib/outcome";
 export const SCRIP_IDL = idl as Idl;
 export const SCRIP_PROGRAM_ID = new PublicKey(idl.address);
 
+/**
+ * SCRIP'S FIRST PROGRAM, on mainnet from 21 September to 15 November 2026, when it was closed; the
+ * program above is its redeploy, with the same instructions, reading Pyth's second receiver too. A
+ * closed program's address can never be deployed to again, so nothing new is ever written there. The
+ * receipts it wrote stay on chain and stay Scrip's: readers accept either program as their owner,
+ * and the save mark stays derived from it, so every save, before and after, is listed under one key.
+ */
+export const FIRST_PROGRAM_ID = new PublicKey("Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj");
+
+/** Whether an account belongs to Scrip: the program now, or the first one for what it wrote. */
+export function isScripProgram(owner: PublicKey): boolean {
+  return owner.equals(SCRIP_PROGRAM_ID) || owner.equals(FIRST_PROGRAM_ID);
+}
+
 /** PDA seeds, defined once. A seed literal retyped at a call site is a silently wrong address. */
 export const SEED = {
   book: "book",

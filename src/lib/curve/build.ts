@@ -2,11 +2,13 @@ import { CpAmm, getUnClaimLpFee } from "@meteora-ag/cp-amm-sdk";
 import {
   ActivationType,
   SwapMode,
+  deriveDammV1MigrationMetadataAddress,
   deriveDammV2EventAuthority,
   deriveDammV2MigrationMetadataAddress,
   deriveDammV2PoolAddress,
   deriveDammV2PoolAuthority,
   deriveDammV2TokenVaultAddress,
+  deriveDbcEventAuthority,
   deriveDbcPoolAddress,
   deriveDbcPoolAuthority,
   derivePositionAddress,
@@ -28,6 +30,7 @@ import BN from "bn.js";
 import { readSimulation } from "@/lib/intake/preflight";
 import * as jup from "@/lib/jupiter/client";
 import { type Outcome, held, ok } from "@/lib/outcome";
+import { feeToProblem } from "./choice";
 import { launchNameProblem } from "./names";
 import { curveTable } from "./table";
 import { nameOf } from "@/lib/save/names";
@@ -46,6 +49,9 @@ export { launchNameProblem };
  *            route's guaranteed minimum, so any surplus stays in the launcher's own wallet as
  *            stock). The new token's mint is a keypair the BROWSER makes and signs with after the
  *            wallet has signed, so the wallet sees the transaction first and can add its checks.
+ *            When the launcher sends the fees to someone else, the same transaction ends with
+ *            Meteora's `transfer_pool_creator` to that wallet: from then on it owns the launch's
+ *            fees and its locked position at graduation, and claims them itself.
  *   buy      USDC into the stock (Jupiter), then the stock into the curve (DBC, partial fill, so a
  *            buy past graduation fills the curve and returns the rest); once graduated, Jupiter
  *            routes USDC to the token directly.
@@ -76,9 +82,25 @@ const MICRO_LAMPORTS = 50_000;
 const SLIPPAGE_BPS = 100;
 const CURVE_SLIPPAGE_BPS = 300;
 
-/** The token's metadata address: a page of scrip.work that describes it, built from what was chosen. */
-export function metadataUri(site: string, input: { name: string; symbol: string; stock: CurveStock }): string {
-  const q = new URLSearchParams({ n: input.name.trim(), s: input.symbol.trim().toUpperCase(), k: input.stock });
+/**
+ * The token's metadata address: a page of scrip.work that describes it, built from what was chosen.
+ * `v=2` asks for the picture drawn in the 1 December 2026 identity; a launch made before then has no
+ * `v` and keeps the picture its holders' wallets already show. `c` is the fingerprint of the
+ * launcher's own picture and words when they added any (`lib/curve/fingerprint.ts`): written into
+ * the token here, it fixes them for good. `f=all` marks a launch whose launcher keeps every fee, so
+ * the line Scrip writes under its description does not say Scrip's share goes to savers: there is
+ * none. Metaplex allows 200 characters; the longest name the rules allow makes 173 (measured on
+ * 3 December 2026), 179 with `f`.
+ */
+export function metadataUri(site: string, input: { name: string; symbol: string; stock: CurveStock; content?: string | null; kind?: CurveKind }): string {
+  const q = new URLSearchParams({
+    n: input.name.trim(),
+    s: input.symbol.trim().toUpperCase(),
+    k: input.stock,
+    v: "2",
+    ...(input.content ? { c: input.content } : {}),
+    ...(input.kind === "all" ? { f: "all" } : {}),
+  });
   return `${site.replace(/\/$/, "")}/api/curve/meta?${q}`;
 }
 
@@ -156,15 +178,48 @@ export async function buildSwap(conn: Connection, input: { owner: PublicKey; sto
   return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, minOut: leg.value.minOut });
 }
 
+/**
+ * Meteora's `transfer_pool_creator`, as its SDK builds it (`transferPoolCreator`) but without
+ * reading the pool, which does not exist until the instruction before it runs. The DAMM v1
+ * migration metadata goes along as the SDK sends it; the program reads it only once a curve has
+ * graduated to DAMM v1, which a Scrip Curve never does.
+ */
+export async function transferCreatorIx(conn: Connection, input: { pool: PublicKey; config: PublicKey; creator: PublicKey; newCreator: PublicKey }): Promise<TransactionInstruction> {
+  return curveClient(conn)
+    .creator.program.methods.transferPoolCreator()
+    .accountsStrict({ virtualPool: input.pool, config: input.config, creator: input.creator, newCreator: input.newCreator, eventAuthority: deriveDbcEventAuthority(), program: DBC_PROGRAM_ID })
+    .remainingAccounts([{ isSigner: false, isWritable: false, pubkey: deriveDammV1MigrationMetadataAddress(input.pool) }])
+    .instruction();
+}
+
 /** A launch on a Scrip Curve config. `mint` is the new token's address; its keypair stays in the browser. */
 export async function buildLaunch(
   conn: Connection,
-  input: { owner: PublicKey; stock: CurveStock; kind: CurveKind; config: string | null | undefined; table?: string | null; name: string; symbol: string; mint: PublicKey; site: string; firstStockRaw?: bigint },
-): Promise<Outcome<Built & { pool: string; firstStockRaw: bigint }>> {
+  input: {
+    owner: PublicKey;
+    stock: CurveStock;
+    kind: CurveKind;
+    config: string | null | undefined;
+    table?: string | null;
+    name: string;
+    symbol: string;
+    mint: PublicKey;
+    site: string;
+    firstStockRaw?: bigint;
+    content?: string | null;
+    /** A wallet that gets the launcher's fees instead: it becomes the pool's creator in the same transaction. */
+    feeTo?: string | null;
+  },
+): Promise<Outcome<Built & { pool: string; firstStockRaw: bigint; feeTo: string | null }>> {
   const problem = launchNameProblem(input.name, input.symbol);
   if (problem) return held(problem);
   const config = input.config ? { address: input.config } : null;
   if (!config) return held(`Scrip Curve is not open in ${nameOf(input.stock)} yet.`);
+  const feeTo = input.feeTo?.trim() ? input.feeTo.trim() : null;
+  if (feeTo) {
+    const why = feeToProblem(feeTo, input.owner.toBase58());
+    if (why) return held(why);
+  }
   const quoteMint = new PublicKey(curveQuote(input.stock).mint);
   const groups: Group[] = [];
   // Paid from stock the wallet already holds (the swap, when there is one, landed first).
@@ -174,7 +229,7 @@ export async function buildLaunch(
   const createPoolParam = {
     name,
     symbol,
-    uri: metadataUri(input.site, { name, symbol, stock: input.stock }),
+    uri: metadataUri(input.site, { name, symbol, stock: input.stock, content: input.content, kind: input.kind }),
     payer: input.owner,
     poolCreator: input.owner,
     config: new PublicKey(config.address),
@@ -194,6 +249,10 @@ export async function buildLaunch(
           })
         : await dbc.creator.createPool(createPoolParam);
     pool = own(tx.instructions);
+    if (feeTo) {
+      const address = deriveDbcPoolAddress(quoteMint, input.mint, new PublicKey(config.address));
+      pool.push(await transferCreatorIx(conn, { pool: address, config: new PublicKey(config.address), creator: input.owner, newCreator: new PublicKey(feeTo) }));
+    }
   } catch (err) {
     return held(`The launch could not be built (${err instanceof Error ? err.message : String(err)}).`);
   }
@@ -205,6 +264,7 @@ export async function buildLaunch(
     simulated: built.value.simulated,
     pool: deriveDbcPoolAddress(quoteMint, input.mint, new PublicKey(config.address)).toBase58(),
     firstStockRaw: first,
+    feeTo,
   });
 }
 

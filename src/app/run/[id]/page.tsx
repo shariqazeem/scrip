@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { PublicTop } from "@/components/receipt/parts";
 import { StubFromRow } from "@/components/stub/from-row";
+import { WholeSlab } from "@/components/stub/stub";
 import { dateUTC, short, usdc } from "@/lib/format";
 import { runView } from "@/lib/org/view";
 import { cluster } from "@/lib/solana/cluster";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: run.label || `Run ${id.slice(0, 6)}`, description: `${run.settled} people paid in stock by ${run.payerHandle ? `@${run.payerHandle}` : short(run.payer)}, ${usdc(BigInt(run.paidUsdc))} in all, every receipt open.` };
 }
 
-/** A PAYROLL RUN — who was paid, in what, with every receipt. A payslip for a team. */
+/** A RUN — who was paid in stock, with every receipt and its reason. A payslip for a team. */
 export default async function RunPage({ params }: Params) {
   const { id } = await params;
   if (!/^[0-9a-f]{32}$/.test(id)) notFound();
@@ -31,26 +32,22 @@ export default async function RunPage({ params }: Params) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
+        <PublicTop cluster={cluster()} />
+        <p className="sp-label sp-pub-eyebrow">
+          Paid in stock by <Link href={`/@${run.payerHandle ?? run.payer}`}>{run.payerHandle ? `@${run.payerHandle}` : short(run.payer)}</Link>
+          {run.rows[0] ? ` · ${dateUTC(run.rows[0].settledUnix)}` : ""}
+        </p>
+        <h1 className="sp-pay-h1">{run.label || `Run ${id.slice(0, 6)}`}</h1>
+        <div className="sp-pub-slab">
+          <WholeSlab label={`${run.settled} of ${run.planned} paid in stock`} amount={usdc(BigInt(run.paidUsdc))} height={116} />
         </div>
-        <div className="sp-org">
-          <header className="sp-org-head">
-            <p className="sp-page-eyebrow">
-              A run by <Link href={`/@${run.payerHandle ?? run.payer}`}>{run.payerHandle ? `@${run.payerHandle}` : short(run.payer)}</Link>
-            </p>
-            <h1 className="sp-org-h1">{run.label || `Run ${id.slice(0, 6)}`}</h1>
-            <p className="sp-org-lede">
-              {run.settled} of {run.planned} paid in stock, {usdc(BigInt(run.paidUsdc))} in all
-              {run.rows[0] ? `, ${dateUTC(run.rows[0].settledUnix)}` : ""}. Each line is a receipt anyone can open, with its reason.
-            </p>
-          </header>
+        <section className="sp-pub-section">
+          <p className="sp-label">
+            <span>One receipt each, with its reason</span>
+            <span>{run.rows.length}</span>
+          </p>
           {run.rows.length === 0 ? (
-            <p className="sp-register-empty">Nothing from this run has settled yet. Receipts appear here as each payment lands.</p>
+            <p className="sp-pub-empty">Nothing from this run has settled yet. Each receipt appears here as its payment lands.</p>
           ) : (
             <div className="stub-wall">
               {run.rows.map((r) => (
@@ -58,7 +55,7 @@ export default async function RunPage({ params }: Params) {
               ))}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </main>
   );

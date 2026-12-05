@@ -6,13 +6,13 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-scrip = "Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj"
+scrip = "Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN"
 
 [programs.devnet]
-scrip = "Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj"
+scrip = "Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN"
 
 [programs.mainnet]
-scrip = "Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj"
+scrip = "Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN"
 
 [registry]
 url = "https://api.apr.dev"

@@ -1,6 +1,6 @@
 /**
- * PLANS — a sponsor's match, and a member's invitation. Paper, one primary button per card,
- * figures in tabular numerals. Green only for stock a sponsor added. Every value is a token.
+ * PLANS — a sponsor's match, and a member's invitation, in The Slice: a Plan is a slab with its
+ * Blush slice (what it adds), figures in the wide face, hard corners. Every value is a token.
  */
 
 .sp-plan {
@@ -10,20 +10,51 @@
 }
 .sp-plan-h2 {
   margin: 0 0 var(--s-4);
-  font-size: 1.25rem;
-  font-weight: 600;
+  font: var(--weight-figure) var(--t-row) / 1.1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
 }
 .sp-plan-new,
 .sp-plan-card {
   padding: var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  background: var(--white);
+  border: var(--rule) solid var(--plum);
 }
 .sp-plan-card {
   display: grid;
   gap: var(--s-5);
-  box-shadow: var(--shadow-sheet);
+}
+.sp-plan-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+/* a Plan as a slab: each save, and the Blush slice it adds */
+.sp-plan-slab {
+  --h: 56px;
+  max-width: 420px;
+  font: var(--weight-figure) 18px / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+}
+.sp-plan-slab .sp-cut-slab {
+  display: flex;
+  align-items: center;
+  padding: 0 calc(var(--h) * var(--lean) + 8px) 0 16px;
+}
+.sp-plan-slab .sp-cut-slice {
+  display: flex;
+  align-items: center;
+  width: 210px;
+  padding: 0 calc(var(--h) * var(--lean)) 0 calc(var(--h) * var(--lean) + 8px);
+  color: var(--plum);
+  font-size: 14px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sp-plan-slab { margin-top: var(--s-4); }
+@media (max-width: 480px) {
+  .sp-plan-slab .sp-cut-slice { width: 170px; font-size: 12px; }
 }
 
 /* ── the form ──────────────────────────────────────────────────────── */
@@ -50,9 +81,7 @@
   font-size: var(--fs-small);
   line-height: 1.6;
   color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  background: var(--mist);
 }
 
 /* ── a sponsor's Plan ──────────────────────────────────────────────── */
@@ -64,8 +93,9 @@
 }
 .sp-plan-name {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font: var(--weight-figure) var(--t-row) / 1.1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
 }
 .sp-plan-terms {
   margin: var(--s-1) 0 0;
@@ -83,8 +113,8 @@
   gap: var(--s-4);
   margin: 0;
   padding: var(--s-4) 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-top: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--line);
 }
 @media (min-width: 720px) {
   .sp-plan-figs {
@@ -92,13 +122,16 @@
   }
 }
 .sp-plan-figs dt {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+  font: 700 var(--t-label) / 1 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--plum-soft);
 }
 .sp-plan-figs dd {
   margin: var(--s-1) 0 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font: var(--weight-figure) var(--t-title) / 1.05 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
   font-variant-numeric: tabular-nums;
 }
 .sp-plan-figs .sub {
@@ -131,7 +164,7 @@
   gap: var(--s-4);
   align-items: center;
   padding: var(--s-3) 0;
-  border-top: 1px solid var(--border);
+  border-top: var(--rule) solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 .sp-plan-members .who,
@@ -161,7 +194,9 @@
   margin: 0;
 }
 .sp-plan-foot a {
-  color: var(--accent);
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (max-width: 720px) {
   .sp-plan-new,
@@ -184,13 +219,11 @@
 .sp-planm {
   margin: 0 0 var(--s-5);
   padding: var(--s-5) var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  background: var(--blush);
+  border: var(--rule) solid var(--plum);
 }
 .sp-planm.is-invite {
-  border-color: var(--accent);
-  box-shadow: var(--shadow-sheet);
+  background: var(--blush);
 }
 .sp-planm-k {
   margin: 0;
@@ -204,14 +237,17 @@
   color: var(--ink-muted);
 }
 .sp-planm-p a {
-  color: var(--accent);
-  font-weight: 500;
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sp-planm-big {
   margin: var(--s-1) 0 0;
   font-size: var(--fs-h2);
   font-weight: 600;
-  color: var(--ok);
+  color: var(--plum);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
   font-variant-numeric: tabular-nums;
 }
 .sp-plan-join-act {
@@ -245,12 +281,12 @@
 .sp-planask-done svg {
   flex: none;
   margin-top: 2px;
-  color: var(--accent);
+  color: var(--plum);
 }
 .sp-plan-asks {
   margin-top: var(--s-4);
   padding-top: var(--s-4);
-  border-top: 1px solid var(--border);
+  border-top: var(--rule) solid var(--line);
 }
 .sp-plan-asks ul {
   margin: var(--s-2) 0 var(--s-3);

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { PublicTop } from "@/components/receipt/parts";
+import { WholeSlab } from "@/components/stub/stub";
+import { nameOf } from "@/lib/save/names";
 import { ClaimButton } from "@/components/claim/claim-button";
 import { readBookOf } from "@/lib/book/read-book";
 import { readPayout } from "@/lib/book/read-payout";
@@ -20,7 +21,7 @@ type Params = { params: Promise<{ payer: string; rid: string }> };
 export const metadata: Metadata = { title: "Claim into your wallet" };
 
 /**
- * A SPONSORED POSITION, WAITING. "0.2617 SPYx is waiting for you, from @shariq." One action:
+ * STOCK PAID TO SOMEONE, WAITING. "$50.00 of Nasdaq 100 is yours to claim", from @shariq. One action:
  * claim into your wallet, sponsored only where SPONSOR_CLAIMS allows it. The claim secret, when there is one, stays in the
  * URL fragment and never reaches this server.
  */
@@ -50,13 +51,7 @@ export default async function ClaimPage({ params }: Params) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
-        </div>
+        <PublicTop cluster={cluster()} />
 
         {!p.ok ? (
           <>
@@ -66,22 +61,28 @@ export default async function ClaimPage({ params }: Params) {
         ) : !p.value ? (
           <>
             <h1 className="sp-pay-h1">Nothing is waiting here.</h1>
-            <p className="sp-pay-lede">This position was already claimed, taken back after thirty days, or never funded.</p>
+            <p className="sp-pay-lede">It was already claimed, taken back after thirty days, or never paid.</p>
           </>
         ) : !p.value.asset_ ? (
           <>
-            <h1 className="sp-pay-h1">The sponsored asset is not on the registry.</h1>
+            <h1 className="sp-pay-h1">This stock is not on Scrip&rsquo;s list.</h1>
+            <p className="sp-pay-lede">Nothing can be claimed for it here.</p>
           </>
         ) : (
           <>
+            <p className="sp-label sp-pub-eyebrow">From {from}, waiting for you</p>
             <h1 className="sp-pay-h1">
-              {unitsFromRaw(p.value.escrowRaw, p.value.asset_.decimals)} {p.value.asset_.symbol} is waiting for you, from {from}.
+              {usdc(p.value.declaredUsdc)} of {nameOf(p.value.asset_.symbol)} is yours to claim.
             </h1>
+            <div className="sp-pub-slab">
+              <WholeSlab label={`Paid in stock by ${from}`} amount={usdc(p.value.declaredUsdc)} height={116} />
+            </div>
+            <p className="sp-pub-units">
+              {unitsFromRaw(p.value.escrowRaw, p.value.asset_.decimals)} {p.value.asset_.symbol}, held for you until you claim it
+            </p>
             <p className="sp-pay-lede">
-              {usdc(p.value.declaredUsdc)} was paid for it. Claim it into your own wallet:{" "}
-              {sponsored ? "the fee is covered, " : "it costs under 0.009 SOL, most of it rent for accounts that stay yours; "}a register opens for you
-              on the way if you have none, and a receipt is written that anyone can open. Nothing about this asks you to decide to invest; it
-              already happened.
+              Claim it into your own wallet: {sponsored ? "the fee is covered. " : "it costs under 0.009 SOL, most of it deposits on accounts that stay yours. "}
+              A savings record opens for you if you have none, and a receipt is written that anyone can open.
             </p>
             <ClaimButton
               payer={payer}
@@ -92,7 +93,7 @@ export default async function ClaimPage({ params }: Params) {
               cluster={cluster()}
               sponsored={sponsored}
             />
-            <p className="sp-pay-note">
+            <p className="sp-pub-note">
               {p.value.asset_.name}, issued by {p.value.asset_.issuer.name}. {p.value.asset_.disclosure}
             </p>
           </>

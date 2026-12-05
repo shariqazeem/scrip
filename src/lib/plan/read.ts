@@ -13,6 +13,7 @@ import { connection } from "@/lib/solana/connection";
 import { SCRIP_PROGRAM_ID, discriminatorFilter, releaseIdFromHex } from "@/lib/solana/program";
 import { readTxView } from "@/lib/solana/tx-view";
 import { tokenProgramFor } from "@/lib/rule/instructions";
+import { isStranger } from "@/lib/team";
 import { planEscrow, planPda } from "./instructions";
 
 /**
@@ -119,7 +120,14 @@ export async function plansOf(sponsor: string): Promise<Outcome<PlanView[]>> {
  * EVERY PLAN ON THE CHAIN, SUMMED: how many are open, how many people they count, and what
  * they have matched. For the public pages; read in one call, never cached past a minute.
  */
-export type PlansSummary = { readonly plans: number; readonly members: number; readonly matches: number; readonly matchedUsdc: bigint };
+export type PlansSummary = {
+  readonly plans: number;
+  readonly members: number;
+  readonly matches: number;
+  readonly matchedUsdc: bigint;
+  /** The part added by Plans that Scrip's own wallets sponsor: Scrip's money, never counted as a user's. */
+  readonly byScrip: { readonly plans: number; readonly matches: number; readonly matchedUsdc: bigint };
+};
 const g2 = globalThis as typeof globalThis & { __scripPlansSummary?: { at: number; value: PlansSummary } };
 export async function plansSummary(): Promise<Outcome<PlansSummary>> {
   const hit = g2.__scripPlansSummary;
@@ -130,11 +138,17 @@ export async function plansSummary(): Promise<Outcome<PlansSummary>> {
       const p = decodePlan(account.data);
       return p.ok ? [p.value] : [];
     });
+    const scrips = plans.filter((p) => !isStranger(p.sponsor));
     const value: PlansSummary = {
       plans: plans.length,
       members: plans.reduce((n, p) => n + p.members, 0),
       matches: plans.reduce((n, p) => n + p.matches, 0),
       matchedUsdc: plans.reduce((n, p) => n + p.matchedUsdc, 0n),
+      byScrip: {
+        plans: scrips.length,
+        matches: scrips.reduce((n, p) => n + p.matches, 0),
+        matchedUsdc: scrips.reduce((n, p) => n + p.matchedUsdc, 0n),
+      },
     };
     g2.__scripPlansSummary = { at: Date.now(), value };
     return ok(value);

@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint, defaultAsset } from "@/lib/assets/registry";
 import { solUsd } from "@/lib/market";
 import { buildStart } from "@/lib/start/build";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
  * and the first payment are what the card showed the saver; the rest are the rule's defaults.
  */
 export async function POST(req: NextRequest) {
+  if (MAINNET_PAUSED) return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   let body: { owner?: unknown; assetMint?: unknown; rateBps?: unknown; firstUsdc?: unknown; attested?: unknown };
   try {
     body = await req.json();

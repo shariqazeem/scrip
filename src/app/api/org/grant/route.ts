@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint, defaultAsset } from "@/lib/assets/registry";
 import { buildGrant } from "@/lib/grant/build";
 import { SUGGESTED_GRANT_FLOAT_LAMPORTS } from "@/lib/grant/instructions";
@@ -14,6 +15,7 @@ export const dynamic = "force-dynamic";
  * one transaction opens the grant, routes the purchase into its escrow and seals it.
  */
 export async function POST(req: NextRequest) {
+  if (MAINNET_PAUSED) return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   const owner = await currentOwner();
   if (!owner) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   let body: { to?: unknown; dollars?: unknown; assetMint?: unknown; cliffSecs?: unknown; durationSecs?: unknown; revocable?: unknown; reason?: unknown; floatLamports?: unknown; startUnix?: unknown; runId?: unknown };

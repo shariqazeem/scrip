@@ -1,22 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
-import { PageFrame } from "@/components/app/page-frame";
-import { CurveSpark } from "@/components/curve/curve-spark";
-import { Row, SiteSection } from "@/components/site/site-frame";
+import { CutLink } from "@/components/brand/cut-button";
+import { CURVE_SAVERS, MAINNET_PAUSED, PAUSED_LAUNCHES } from "@/lib/paused";
 import { StockLogo } from "@/components/stock/stock-logo";
-import { configsOf } from "@/lib/curve/deployed";
-import { CURVE_STOCKS, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID, METEORA_PROTOCOL_FEE_PERCENT, PRESET, THRESHOLD, curveQuote, tokenBadge } from "@/lib/curve/preset";
+import { logoFirst } from "@/lib/curve/board";
+import { launchContentFor } from "@/lib/curve/content-store";
+import { choiceOpen } from "@/lib/curve/choice";
+import { DEPLOYED, configsOf } from "@/lib/curve/deployed";
+import {
+  CURVE_STOCKS,
+  DAMM_V2_PROGRAM_ID,
+  DBC_PROGRAM_ID,
+  MARKET_CAP,
+  METEORA_PROTOCOL_FEE_PERCENT,
+  PRESET,
+  SCHEDULE,
+  THRESHOLD,
+  curveQuote,
+  thresholdUnits,
+  tokenBadge,
+} from "@/lib/curve/preset";
 import { DEPLOYED_PLANS, readCurve } from "@/lib/curve/read";
 import { curveShape } from "@/lib/curve/shape";
-import { dateUTC, short, stampUTC, usdc } from "@/lib/format";
+import { dateUTC, stampUTC, usdc } from "@/lib/format";
 import { prices as jupPrices } from "@/lib/jupiter/client";
 import { plansSummary } from "@/lib/plan/read";
 import { nameOf } from "@/lib/save/names";
 import { explorerUrl } from "@/lib/solana/cluster";
 import { connection } from "@/lib/solana/connection";
 import { FeeCalculator } from "./calculator";
+import { LaunchCard, LaunchYoursCard } from "./card";
+import { Fact, Facts, FeeSlab, Label, feeSplit } from "./parts";
 import { MoneyTrail } from "./trail";
+import "@/styles/app.css";
 import "./curve.css";
 import "./curve-home.css";
 
@@ -29,14 +46,26 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Launchpad",
-  description:
-    "Every trade pays savers. Launch a token priced in the Nasdaq 100, the S&P 500, Tesla or Nvidia on Meteora's Dynamic Bonding Curve: every trading fee is stock, and the savers' share goes straight into a Scrip Plan that matches real people's automatic savings.",
+  description: choiceOpen(DEPLOYED)
+    ? "Launch a token priced in the Nasdaq 100, the S&P 500, Tesla or Nvidia on Meteora's Dynamic Bonding Curve. Keep every trading fee after Meteora's share, give them to any wallet, or share half with savers through a Scrip Plan. Every fee is paid in the stock."
+    : CURVE_SAVERS
+    ? "Every trade pays savers. Launch a token priced in the Nasdaq 100, the S&P 500, Tesla or Nvidia on Meteora's Dynamic Bonding Curve: every trading fee is stock, and the savers' share goes straight into a Scrip Plan that matches real people's automatic savings."
+    : "Launch a token priced in the Nasdaq 100, the S&P 500, Tesla or Nvidia on Meteora's Dynamic Bonding Curve. Every trading fee is paid in that stock, and the launcher keeps half of it after Meteora's share.",
 };
 
 const REPO = "https://github.com/shariqazeem/scrip/blob/main";
-const STOCK_LIST = "the Nasdaq 100, the S&P 500, Tesla or Nvidia";
-/** The most launches drawn as cards with their curves; the rest are a line each. */
-const BOARD = 6;
+/**
+ * The most launches whose trades are read for the board, newest first. A launch's whole history is
+ * the slow read, and anyone can launch: past this, a card says how far along its curve it is and
+ * leaves the trades to its own page.
+ */
+const READ_AT_MOST = 48;
+/**
+ * How long the board waits for one launch's trades. The page is built ahead (`force-static`), and a
+ * build gives a page 60 s: a curve slower than this is drawn without its count this minute and with
+ * it the next, because the read goes on and is held (`curveShape`).
+ */
+const TRADES_WAIT_MS = 15_000;
 /** What the page says where a figure would be, when the chain could not be read. Never a zero. */
 const UNREAD = "Solana couldn’t be read just now.";
 /** A list of launches older than this says when it was read. */
@@ -57,10 +86,36 @@ function dollars(raw: bigint | null | undefined, decimals: number, price: number
   return v >= 100 ? `$${Math.round(v).toLocaleString("en-US")}` : `$${v.toFixed(2)}`;
 }
 
+/** The answer if it comes within `ms`, else null; the work goes on either way. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * /CURVE — Scrip Curve, the launchpad: every trade on a launch pays savers. A token priced in a
- * stock on Meteora's Dynamic Bonding Curve, launched from this site, and every launch's partner fee
- * goes into a Scrip Plan in the same stock that matches savers' automatic saves.
+ * /CURVE — Scrip Curve, the launchpad: a token priced in a stock on Meteora's Dynamic Bonding
+ * Curve, launched from this site. Since 6 December 2026 its launcher chooses who gets the fees
+ * (`lib/curve/choice.ts`): all to them, all to a wallet they name, or half to savers, whose share
+ * goes into a Scrip Plan in the same stock that matches savers' automatic saves. Launches made
+ * before then pay savers Scrip's share of every fee.
+ *
+ * Since 1 December 2026 in the flagship identity: the pitch with one trading fee drawn as a slab
+ * and the savers' slice cut from it (the split computed from the preset, `feeSplit`), beside the four
+ * stocks to price a new one in and the one button. Everything else sits under "How it works", and
+ * the full preset in one drawer.
+ *
+ * Since 3 December 2026 the board is every launch as a card (`./card.tsx`): its picture, symbol and
+ * name, its stock, its launcher's words, how far along its curve it is and its trades. Those whose
+ * launcher added a picture come first (`logoFirst`). Until then six launches were each drawn with the
+ * same fee slab and every other launch was a bare link beneath them, and each slab carried its
+ * stock's Plan's latest fee as if that launch had paid it.
  *
  * Rebuilt on 24 October as a market, not a document: what a launch pays savers (arithmetic on the
  * preset), where a fee goes with the latest real transaction at each step, Scrip Curve as one of
@@ -84,18 +139,31 @@ export default async function CurvePage() {
   const launches = launchesRead?.list ?? [];
   const readAt = launchesRead && Date.now() - launchesRead.at > STALE_MS ? launchesRead.at : null;
   const plansKnown = plans.length >= DEPLOYED_PLANS;
-  const shown = launches.slice(0, BOARD);
-  const shapes = await Promise.all(shown.map((l) => curveShape(connection(), l).catch(() => null)));
+  const readable = launches.slice(0, READ_AT_MOST);
+  const [shapes, owns] = await Promise.all([
+    Promise.all(readable.map((l) => within(curveShape(connection(), l), TRADES_WAIT_MS).catch(() => null))),
+    // Each launch's own picture and words, when its launcher added them: read from Scrip's files, never a third party.
+    Promise.all(launches.map((l) => launchContentFor(l).catch(() => null))),
+  ]);
+  const tradesOf = (i: number): number | null => {
+    const s = shapes[i];
+    return s && s.ok ? s.value.marks.length : null;
+  };
+  // Every launch gets a card: the ones whose launcher added a picture first, then the rest, each newest first.
+  const board = logoFirst(
+    launches.map((l, i) => ({ l, own: owns[i] ?? null, trades: tradesOf(i) })),
+    (x) => Boolean(x.own?.logo),
+  );
   const configs = configsOf();
   const inflows = plans
     .flatMap((p) => p.inflows.map((f) => ({ ...f, stock: p.stock, decimals: p.decimals })))
     .sort((a, b) => b.at - a.at)
     .slice(0, 8);
-  // "Latest" is a claim about every launch shown: with one curve unread, the latest may be its.
-  const shapesRead = shapes.every((s) => s !== null && s.ok);
+  // "Latest" is a claim about every launch: with one curve unread, or past the ones read, the latest may be another's.
+  const shapesRead = launches.length <= READ_AT_MOST && shapes.every((s) => s !== null && s.ok);
   const latestTrade = shapesRead
     ? (shapes
-        .flatMap((s, i) => (s && s.ok ? s.value.marks.map((m) => ({ ...m, launch: shown[i]! })) : []))
+        .flatMap((s, i) => (s && s.ok ? s.value.marks.map((m) => ({ ...m, launch: readable[i]! })) : []))
         .sort((a, b) => b.at - a.at)[0] ?? null)
     : null;
   const latestFee = inflows[0] ?? null;
@@ -105,130 +173,208 @@ export default async function CurvePage() {
   const fees = plans.reduce((n, p) => n + p.inflows.length, 0);
   const live = summary && summary.ok ? summary.value : null;
 
+  const pub = feeSplit("public");
+  const demo = feeSplit("demonstration");
+  const all = feeSplit("all");
+  const half = feeSplit("half");
+  // Since 6 December 2026 a launcher chooses who gets the fees, on configs whose fee falls in a minute.
+  const chooses = choiceOpen(DEPLOYED);
+  const now = SCHEDULE[chooses ? "all" : "public"];
+  const rush = now.decaySeconds < 3_600 ? "a minute" : "an hour";
+
   return (
-    <PageFrame
-      eyebrow="Launchpad"
-      title="Every trade pays savers."
-      sub={`Scrip Curve launches tokens on Meteora's Dynamic Bonding Curve, priced in a tokenized stock: ${STOCK_LIST}. Every trading fee is that stock, and the savers' share goes straight into a Scrip Plan that adds it to real people's automatic saves.`}
-      actions={
-        <Link href="/curve/launch" className="sp-action is-primary">
-          Launch a token
-        </Link>
-      }
-    >
-      <div className="sp-cvh">
-        <div className="sp-cvh-top">
+    <main className="sp-page sp-cv">
+      <header className="sp-cv-top">
+        <h1 className="sp-cv-title">Launchpad</h1>
+        <a href="#how" className="sp-cv-how">
+          How it works
+        </a>
+      </header>
+      <div className="sp-cv-hero">
+        <div className="sp-cv-say">
+          <p className="sp-cv-pitch">
+            {chooses
+              ? "Launch a token priced in a stock. Keep every fee, send them to anyone, or share half with savers."
+              : CURVE_SAVERS
+                ? "Launch a token priced in a stock. Every trade pays savers."
+                : "Launch a token priced in a stock. Every fee is paid in that stock."}
+          </p>
+          {MAINNET_PAUSED && !CURVE_SAVERS ? <p className="sp-cv-note">{PAUSED_LAUNCHES}</p> : null}
+          {chooses ? <FeeSlab kind="all" owner="you" /> : <FeeSlab kind="public" />}
+        </div>
+
+        <aside className="sp-cv-side" aria-labelledby="sp-cv-price-h">
+          <Label id="sp-cv-price-h">Price yours in</Label>
+          <ul className="sp-cv-chips">
+            {CURVE_STOCKS.map((s) => (
+              <li key={s}>
+                <Link href={`/curve/launch?stock=${s}`} className="sp-cv-chip" aria-label={`Launch a token priced in ${nameOf(s)}`}>
+                  <StockLogo mint={curveQuote(s).mint} size={28} eager />
+                  {nameOf(s)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <CutLink href="/curve/launch">Launch a token</CutLink>
+          <p className="sp-cv-note">Each launch is its launcher&rsquo;s, not Scrip&rsquo;s.</p>
+        </aside>
+      </div>
+
+      <section className="sp-cv-launches" aria-labelledby="sp-cv-launches-h">
+        <Label id="sp-cv-launches-h" aside={launchesKnown ? `${launches.length} on chain${readAt ? `, read ${stampUTC(Math.floor(readAt / 1000))}` : ""}` : undefined}>
+          Launches
+        </Label>
+        {!launchesKnown ? (
+          <p className="sp-cv-empty">{UNREAD} Every launch shows here again the moment it can be.</p>
+        ) : launches.length === 0 ? (
+          <p className="sp-cv-empty">No launch yet. The first appears here the moment it is on chain, whoever launches it.</p>
+        ) : (
+          <ul className="sp-cv-board">
+            {board.map((x) => (
+              <LaunchCard key={x.l.pool} launch={x.l} own={x.own} trades={x.trades} />
+            ))}
+            <LaunchYoursCard />
+          </ul>
+        )}
+      </section>
+
+      <section className="sp-cv-howto" id="how" aria-labelledby="sp-cv-how-h">
+        <h2 id="sp-cv-how-h" className="sp-cv-h">
+          How it works
+        </h2>
+
+        <div className="sp-cv-pair2">
           <FeeCalculator
             stocks={CURVE_STOCKS.map((s) => {
               const q = curveQuote(s);
               return { symbol: s, name: nameOf(s), mint: q.mint, perUnitUsd: priceOf(q.mint) };
             })}
             terms={{
-              feeBps: PRESET.endingFeeBps,
-              firstHourFeeBps: PRESET.startingFeeBps,
+              feeBps: now.endingFeeBps,
+              openingFeeBps: now.startingFeeBps,
+              rush,
               meteoraPercent: METEORA_PROTOCOL_FEE_PERCENT,
-              launcherPercent: PRESET.creatorTradingFeePercentage.public,
               migrationFeePercent: PRESET.migrationFeePercentage,
             }}
+            choices={
+              chooses
+                ? [
+                    { key: "all", label: "All to you", launcherPercent: PRESET.creatorTradingFeePercentage.all },
+                    ...(CURVE_SAVERS ? [{ key: "half", label: "Half to savers", launcherPercent: PRESET.creatorTradingFeePercentage.half }] : []),
+                  ]
+                : [{ key: "public", label: "Half to savers", launcherPercent: PRESET.creatorTradingFeePercentage.public }]
+            }
+            savers={CURVE_SAVERS}
           />
 
-          <section className="sp-cvh-live" aria-labelledby="sp-cvh-live-h">
-            <h2 id="sp-cvh-live-h" className="sp-cvh-h">
-              Where a fee goes, on mainnet
-            </h2>
-            <ol className="sp-cvh-steps">
+          <section className="sp-cv-panel" aria-labelledby="sp-cv-steps-h">
+            <Label id="sp-cv-steps-h">Where a fee goes, on mainnet</Label>
+            <ol className="sp-cv-steps">
               <li>
-                <span className="n" aria-hidden>
-                  1
-                </span>
                 <span className="t">A trade pays its fee in the stock</span>
-                <span className="s">On Meteora&rsquo;s Dynamic Bonding Curve</span>
+                <span className="s">On Meteora&rsquo;s Dynamic Bonding Curve.</span>
                 {latestTrade ? (
                   <a className="go" href={explorerUrl("tx", latestTrade.sig)}>
                     Latest: a {latestTrade.side} of {latestTrade.launch.symbol || "a launch"}, {dateUTC(latestTrade.at)}
                   </a>
                 ) : (
-                  <span className="s">{launchesKnown && shapesRead ? "The first trade on a launch appears here." : UNREAD}</span>
+                  <span className="s">
+                    {launchesKnown && shapesRead
+                      ? "The first trade on a launch appears here."
+                      : launches.length > READ_AT_MOST
+                        ? "Every trade is drawn on its launch’s own page."
+                        : UNREAD}
+                  </span>
                 )}
               </li>
-              <li>
-                <span className="n" aria-hidden>
-                  2
-                </span>
-                <span className="t">The savers&rsquo; share goes straight into a Plan</span>
-                <span className="s mono">claim_trading_fee, receiver = the Plan</span>
-                {latestFee ? (
-                  <a className="go" href={explorerUrl("tx", latestFee.sig)}>
-                    Latest: +{units(latestFee.raw, latestFee.decimals)} {nameOf(latestFee.stock)} from {latestFee.from}, {dateUTC(latestFee.at)}
-                  </a>
-                ) : (
-                  <span className="s">{plansKnown ? "The first fee into a Plan appears here." : UNREAD}</span>
-                )}
-              </li>
-              <li>
-                <span className="n" aria-hidden>
-                  3
-                </span>
-                <span className="t">The Plan matches savers&rsquo; automatic saves</span>
-                <span className="s mono">match_receipt, seconds after each save</span>
-                {matches > 0 ? (
-                  <a className="go" href={explorerUrl("address", matched[0]!.address)}>
-                    {matches} automatic save{matches === 1 ? "" : "s"} matched so far, {usdc(matchedUsdc)} in stock
-                  </a>
-                ) : (
-                  <span className="s">{plansKnown ? "The first match appears on a saver’s own receipt." : UNREAD}</span>
-                )}
-              </li>
+              {CURVE_SAVERS ? (
+                <>
+                  <li>
+                    <span className="t">The savers&rsquo; share goes straight into a Plan</span>
+                    <span className="s">No wallet holds it in between.</span>
+                    {latestFee ? (
+                      <a className="go" href={explorerUrl("tx", latestFee.sig)}>
+                        Latest: +{units(latestFee.raw, latestFee.decimals)} {nameOf(latestFee.stock)} from {latestFee.from}, {dateUTC(latestFee.at)}
+                      </a>
+                    ) : (
+                      <span className="s">{plansKnown ? "The first fee into a Plan appears here." : UNREAD}</span>
+                    )}
+                  </li>
+                  <li>
+                    <span className="t">The Plan adds it to savers&rsquo; automatic saves</span>
+                    <span className="s">Seconds after each save, on the saver&rsquo;s own receipt.</span>
+                    {matches > 0 ? (
+                      <a className="go" href={explorerUrl("address", matched[0]!.address)}>
+                        {matches} automatic save{matches === 1 ? "" : "s"} matched so far, {usdc(matchedUsdc)} in stock
+                      </a>
+                    ) : (
+                      <span className="s">{plansKnown ? "The first match appears on a saver’s own receipt." : UNREAD}</span>
+                    )}
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    <span className="t">The launcher keeps {pub.launcher}% of each fee</span>
+                    <span className="s">
+                      Half of what is left after Meteora&rsquo;s {METEORA_PROTOCOL_FEE_PERCENT}%, claimed to the launcher&rsquo;s wallet. Scrip keeps the other half.
+                    </span>
+                  </li>
+                  <li>
+                    <span className="t">When its curve fills, it graduates</span>
+                    <span className="s">
+                      To a Meteora DAMM v2 pool with every position locked for good: by Meteora&rsquo;s own service when the curve is worth $750 or more, and
+                      by anyone from its page otherwise.
+                    </span>
+                  </li>
+                </>
+              )}
             </ol>
           </section>
         </div>
 
-        <section className="sp-cvh-sec sp-cvh-whole" aria-labelledby="sp-cvh-whole-h">
-          <h2 id="sp-cvh-whole-h" className="sp-cvh-h">
-            Scrip Curve is one part of Scrip
-          </h2>
-          <p className="sp-cvh-lede">
-            Scrip turns money people receive into stock in their own wallet, on a receipt anyone can open. Stock reaches a saver three ways, and launches
-            are the third.
-          </p>
-          <ol className="sp-cvh-ways">
-            <li>
-              <span className="k">From every payment</span>
-              <p>A slice of every USDC payment someone receives becomes stock in their own wallet, by itself, checked against a price Pyth verified.</p>
-              <p className="f">On mainnet since 21 September 2026.</p>
-              <Link href="/">Start saving</Link>
-            </li>
-            <li>
-              <span className="k">From whoever pays them</span>
-              <p>A Plan adds a share of every automatic save its people make, in stock, from an escrow the program holds, capped each month.</p>
-              {live && live.plans > 0 ? (
-                <p className="f">
-                  On mainnet now: {live.plans} Plan{live.plans === 1 ? "" : "s"}, {live.matches} match{live.matches === 1 ? "" : "es"} paid.
-                </p>
-              ) : null}
-              <Link href="/teams">Scrip for teams</Link>
-            </li>
-            <li className="is-here">
-              <span className="k">From every trade on a launch</span>
-              <p>The savers&rsquo; share of every trading fee on Scrip Curve goes into the Plans, which add it to people&rsquo;s automatic saves.</p>
-              {launchesKnown && plansKnown ? (
-                <p className="f">
-                  On mainnet now: {launches.length} launch{launches.length === 1 ? "" : "es"}, {fees} fee{fees === 1 ? "" : "s"} paid into a Plan.
-                </p>
-              ) : null}
-              <span className="here">You are here</span>
-            </li>
-          </ol>
-        </section>
+        {CURVE_SAVERS ? (
+          <section className="sp-cv-sec" aria-labelledby="sp-cv-ways-h">
+            <Label id="sp-cv-ways-h">Three ways stock reaches a saver</Label>
+            <ol className="sp-cv-ways">
+              <li>
+                <span className="k">From every payment</span>
+                <p>A slice of every USDC payment becomes stock in the saver&rsquo;s own wallet, by itself.</p>
+                <p className="f">On mainnet since 21 September 2026.</p>
+                <Link href="/">Start saving</Link>
+              </li>
+              <li>
+                <span className="k">From whoever pays them</span>
+                <p>A Plan adds a share of every automatic save its people make, in stock, capped each month.</p>
+                {live && live.plans > 0 ? (
+                  <p className="f">
+                    On mainnet now: {live.plans} Plan{live.plans === 1 ? "" : "s"}, {live.matches} match{live.matches === 1 ? "" : "es"} paid.
+                  </p>
+                ) : null}
+                <Link href="/teams">Scrip for teams</Link>
+              </li>
+              <li className="is-here">
+                <span className="k">From every trade on a launch</span>
+                <p>The savers&rsquo; share of every trading fee goes into the Plans, which add it to people&rsquo;s automatic saves.</p>
+                {launchesKnown && plansKnown ? (
+                  <p className="f">
+                    On mainnet now: {launches.length} launch{launches.length === 1 ? "" : "es"}, {fees} fee{fees === 1 ? "" : "s"} paid into a Plan.
+                  </p>
+                ) : null}
+                <span className="sp-stamp is-solid">You are here</span>
+              </li>
+            </ol>
+          </section>
+        ) : null}
 
-        <section className="sp-cvh-sec" aria-labelledby="sp-cvh-stocks-h">
-          <h2 id="sp-cvh-stocks-h" className="sp-cvh-h">
-            Priced in a tokenized stock
-          </h2>
-          <p className="sp-cvh-lede">
-            Each launch is priced in one of four stocks, and each stock has its own Plan, so a fee reaches savers in that stock without a swap.
+        <section className="sp-cv-sec" aria-labelledby="sp-cv-stocks-h">
+          <Label id="sp-cv-stocks-h">The four stocks</Label>
+          <p className="sp-cv-note">
+            {CURVE_SAVERS
+              ? "Each launch is priced in one of four stocks, and each stock has its own Plan, so a fee reaches savers in that stock without a swap."
+              : "Each launch is priced in one of four stocks, and every fee it pays is that stock."}
           </p>
-          <ul className="sp-cvh-rails">
+          <ul className="sp-cv-rails">
             {CURVE_STOCKS.map((s) => {
               const q = curveQuote(s);
               const plan = plans.find((p) => p.stock === s);
@@ -236,11 +382,11 @@ export default async function CurvePage() {
               const graduated = mine.filter((l) => l.migrated).length;
               const worth = dollars(plan?.escrowRaw, plan?.decimals ?? q.decimals, priceOf(q.mint));
               return (
-                <li key={s} className="sp-cvh-rail">
+                <li key={s} className="sp-cv-rail">
                   <div className="id">
                     <StockLogo mint={q.mint} size={40} />
                     <span className="t">{nameOf(s)}</span>
-                    <span className="tk">{q.symbol}, issued by Backed (xStocks)</span>
+                    <span className="tk">{q.symbol} · Backed (xStocks): the issuer can freeze or move it</span>
                   </div>
                   <dl>
                     <div>
@@ -250,255 +396,257 @@ export default async function CurvePage() {
                         {graduated > 0 ? `, ${graduated} graduated` : ""}
                       </dd>
                     </div>
-                    <div>
-                      <dt>In its Plan</dt>
-                      <dd>
-                        {plan ? (
-                          <a href={explorerUrl("address", plan.escrow)}>
-                            {units(plan.escrowRaw, plan.decimals)}
-                            {worth ? ` (${worth})` : ""}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>From launches</dt>
-                      <dd>{plan ? units(plan.fromLaunchesRaw, plan.decimals) : "—"}</dd>
-                    </div>
-                    <div>
-                      <dt>Plan members</dt>
-                      <dd>{plan ? plan.members : "—"}</dd>
-                    </div>
+                    {CURVE_SAVERS ? (
+                      <>
+                        <div>
+                          <dt>In its Plan</dt>
+                          <dd>
+                            {plan ? (
+                              <a href={explorerUrl("address", plan.escrow)} title={worth ? "Dollars at Jupiter's display price now" : undefined}>
+                                {worth ? `${worth} · ` : ""}
+                                {units(plan.escrowRaw, plan.decimals)} {q.symbol}
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>From launches</dt>
+                          <dd>{plan ? `${units(plan.fromLaunchesRaw, plan.decimals)} ${q.symbol}` : "—"}</dd>
+                        </div>
+                        <div>
+                          <dt>Plan members</dt>
+                          <dd>{plan ? plan.members : "—"}</dd>
+                        </div>
+                      </>
+                    ) : null}
                   </dl>
-                  <Link href={`/curve/launch?stock=${s}`} className="sp-action">
-                    Launch in {nameOf(s)}
-                  </Link>
                 </li>
               );
             })}
           </ul>
+          {CURVE_SAVERS ? <p className="sp-cv-fine">Dollar figures are at Jupiter&rsquo;s display price now.</p> : null}
         </section>
 
-        <section className="sp-cvh-sec" aria-labelledby="sp-cvh-board-h">
-          <div className="sp-cvh-headrow">
-            <h2 id="sp-cvh-board-h" className="sp-cvh-h">
-              Every launch
-            </h2>
-            {launchesKnown ? (
-              <span className="aside">
-                {launches.length} on chain{readAt ? `, read ${stampUTC(Math.floor(readAt / 1000))}` : ""}
-              </span>
-            ) : null}
-          </div>
-          {!launchesKnown ? (
-            <p className="sp-body">{UNREAD} Every launch shows here again the moment it can be.</p>
-          ) : launches.length === 0 ? (
-            <p className="sp-body">No launch yet. The first appears here the moment it is on chain, whoever launches it.</p>
-          ) : (
-            <ul className="sp-cvh-board">
-              {shown.map((l, i) => {
-                const shape = shapes[i];
-                const pct = l.migrated ? 100 : Math.min(100, Math.floor(Number((l.quoteReserveRaw * 1000n) / (l.thresholdRaw || 1n)) / 10));
-                const trades = shape && shape.ok ? shape.value.marks.length : null;
-                const symbol = l.symbol || short(l.baseMint);
-                return (
-                  <li key={l.pool}>
-                    <Link href={`/curve/${l.pool}`} className="sp-cvh-card">
-                      <span className="top">
-                        <StockLogo mint={curveQuote(l.stock).mint} size={28} />
-                        <span className="sym">{symbol}</span>
-                        <span className={`kind${l.kind === "demonstration" ? " is-demo" : ""}`}>{l.kind === "demonstration" ? "A demonstration" : "Public"}</span>
-                      </span>
-                      <span className="name">{l.name || "Unnamed"}</span>
-                      {shape && shape.ok ? <CurveSpark shape={shape.value} label={`${symbol}'s curve, priced in ${nameOf(l.stock)}`} /> : null}
-                      <span className="meta">
-                        <span>{l.migrated ? "Graduated to Meteora DAMM v2" : l.quoteReserveRaw >= l.thresholdRaw ? "Full, ready to graduate" : `${pct}% to graduation`}</span>
-                        <span>
-                          Priced in {nameOf(l.stock)}
-                          {trades !== null ? `, ${trades} trade${trades === 1 ? "" : "s"}` : ""}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {launches.length > shown.length ? (
-            <ul className="sp-cv-list">
-              {launches.slice(BOARD).map((l) => (
-                <li key={l.pool}>
-                  <Link href={`/curve/${l.pool}`}>
-                    {l.symbol || short(l.baseMint)}, priced in {nameOf(l.stock)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <p className="sp-cv-note">Each launch is its launcher&rsquo;s, not Scrip&rsquo;s. Scrip makes no claim about any launch&rsquo;s price, only about where its fees go.</p>
-        </section>
-
-        <section className="sp-cvh-sec" aria-labelledby="sp-cvh-config-h">
-          <h2 id="sp-cvh-config-h" className="sp-cvh-h">
-            The configuration, at a glance
-          </h2>
-          <ul className="sp-cvh-config">
-            <li>
-              <span className="k">Priced in</span>
-              <span className="v">A tokenized stock</span>
-              <span className="s">Nasdaq 100, S&amp;P 500, Tesla or Nvidia, with Meteora&rsquo;s token badges for DBC and DAMM v2.</span>
-            </li>
-            <li>
-              <span className="k">Trading fee</span>
-              <span className="v">
-                {PRESET.startingFeeBps / 100}% falling to {PRESET.endingFeeBps / 100}% in an hour
-              </span>
-              <span className="s">An early sniper pays savers; a holder does not.</span>
-            </li>
-            <li>
-              <span className="k">Fee claimer</span>
-              <span className="v">A Scrip Plan</span>
-              <span className="s">The savers&rsquo; share moves from the curve into the Plan&rsquo;s escrow in one instruction. No wallet holds it in between.</span>
-            </li>
-            <li>
-              <span className="k">Graduation</span>
-              <span className="v">About $850 of the stock</span>
-              <span className="s">To Meteora DAMM v2, graduated by Meteora&rsquo;s own service. A demonstration graduates at about $15.</span>
-            </li>
-            <li>
-              <span className="k">Liquidity</span>
-              <span className="v">Locked for good</span>
-              <span className="s">Nobody can pull the pool, and the locked partner position keeps paying the Plan.</span>
-            </li>
-            <li>
-              <span className="k">Supply</span>
-              <span className="v">Fixed at launch</span>
-              <span className="s">Immutable metadata and no mint authority: nobody can mint more.</span>
-            </li>
-          </ul>
-        </section>
-
-        <SiteSection label="Proof, on mainnet">
-          <div className="sp-truths">
-            <Row k="Configs">
-              {configs.map((c, i) => (
-                <span key={c.address}>
-                  {i > 0 ? ", " : ""}
-                  <a href={explorerUrl("address", c.address)}>
-                    {nameOf(c.stock)} {c.kind}
-                  </a>
+        <details className="sp-cv-more">
+          <summary>The configuration, and the proof</summary>
+          <div className="sp-cv-more-body">
+            <ul className="sp-cv-config">
+              <li>
+                <span className="sp-label">Priced in</span>
+                <span className="v">A tokenized stock</span>
+                <span className="s">Nasdaq 100, S&amp;P 500, Tesla or Nvidia, with Meteora&rsquo;s token badges for DBC and DAMM v2.</span>
+              </li>
+              <li>
+                <span className="sp-label">Trading fee</span>
+                <span className="v">
+                  {now.startingFeeBps / 100}% falling to {now.endingFeeBps / 100}% in {rush}
                 </span>
-              ))}
-              .
-            </Row>
-            <Row k="Plans">
-              {plans.map((p, i) => (
-                <span key={p.stock}>
-                  {i > 0 ? ", " : ""}
-                  <a href={explorerUrl("address", p.address)}>{nameOf(p.stock)}</a>
-                  {p.sponsorHandle ? ` (@${p.sponsorHandle})` : ""}
+                <span className="s">
+                  {chooses ? "An early sniper pays the fee’s owner; a holder does not." : CURVE_SAVERS ? "An early sniper pays savers; a holder does not." : "An early sniper pays more; a holder does not."}
                 </span>
-              ))}
-              {plans.length > 0 ? "." : DEPLOYED_PLANS > 0 ? "The Plans could not be read just now." : "The Plans are read from the chain the moment they exist."}
-            </Row>
-            {inflows.map((f) => (
-              <Row key={f.sig} k={dateUTC(f.at)}>
-                <a href={explorerUrl("tx", f.sig)}>
-                  <span className="mono">+{units(f.raw, f.decimals)}</span> {nameOf(f.stock)} into its Plan, from {f.from}
-                </a>
-              </Row>
-            ))}
-            <Row k="Rehearsed">
-              <span className="mono">npm run curve:rehearse</span> runs every step on a local validator holding Meteora&rsquo;s mainnet DBC and DAMM v2
-              programs, the stocks&rsquo; mints and Meteora&rsquo;s badges: the Plans, the configs, launches, buys, fees into the Plans, graduation, and a
-              trade on the graduated pool with its fee into the Plan.
-            </Row>
-            <Row k="The code">
-              <a href={`${REPO}/src/lib/curve/preset.ts`}>preset.ts</a>, <a href={`${REPO}/src/lib/curve/build.ts`}>build.ts</a>,{" "}
-              <a href={`${REPO}/src/lib/curve/claims.ts`}>claims.ts</a>, <a href={`${REPO}/src/lib/curve/launches.ts`}>launches.ts</a>,{" "}
-              <a href={`${REPO}/scripts/curve.ts`}>curve.ts</a>.
-            </Row>
-          </div>
-        </SiteSection>
-
-        <details className="sp-cvh-more">
-          <summary>Everything about the preset, step by step</summary>
-          <div className="sp-cvh-more-body">
-            <MoneyTrail />
-            <div className="sp-truths">
-              <Row k="1. A trade pays in stock">
-                A curve&rsquo;s quote is a tokenized stock, so a buy pays in it and the fee is charged in it. The fee starts at {PRESET.startingFeeBps / 100}% and
-                falls to {PRESET.endingFeeBps / 100}% over the first hour: an early bot pays the savers, a holder does not.
-              </Row>
-              <Row k="2. Straight into a Plan">
-                Meteora&rsquo;s own <span className="mono">claim_trading_fee</span>, with a Scrip Plan as the receiver, moves the savers&rsquo; share from the
-                curve&rsquo;s vault into that Plan&rsquo;s escrow, its own account in the same stock. One instruction; no wallet holds the fee in between.
-                Scrip&rsquo;s saving service signs it every half hour, for every launch on every config.
-              </Row>
-              <Row k="3. The Plan matches savers">
-                Every automatic save a member of the Plan makes is matched from that escrow, in stock, by Scrip&rsquo;s program: a share of the save, capped each
-                month, priced against Pyth, never taken back.
-              </Row>
-              <Row k="4. Graduation keeps paying">
-                At about $850 of its stock a curve graduates to a Meteora DAMM v2 pool, launch token and stock, all liquidity locked for good; Meteora&rsquo;s own
-                service graduates it. The locked partner position&rsquo;s fees go to the same Plan with <span className="mono">claim_position_fee</span>, and the
-                partner&rsquo;s {PRESET.migrationFeePercentage}% graduation fee is moved in the same minute it is withdrawn.
-              </Row>
-              <Row k="Fee">
-                {PRESET.startingFeeBps / 100}% falling to {PRESET.endingFeeBps / 100}% over an hour, collected in the stock. Meteora keeps{" "}
-                {METEORA_PROTOCOL_FEE_PERCENT}% of each fee; of the rest, the launcher keeps {PRESET.creatorTradingFeePercentage.public}% and savers get the other
-                half. A demonstration gives its launcher none of it.
-              </Row>
-              <Row k="Graduation">
-                To Meteora DAMM v2 at about $850 of the stock:{" "}
-                {CURVE_STOCKS.map((s, i) => (
-                  <span key={s}>
-                    {i > 0 ? ", " : ""}
-                    <span className="mono">{THRESHOLD.public[s]}</span> {nameOf(s)}
+              </li>
+              {chooses ? (
+                <li>
+                  <span className="sp-label">Who gets the fees</span>
+                  <span className="v">The launcher chooses</span>
+                  <span className="s">
+                    After Meteora&rsquo;s {METEORA_PROTOCOL_FEE_PERCENT}%: all of it to the launcher or to a wallet they name, or half to the launcher
+                    {CURVE_SAVERS ? " and half to savers through a Scrip Plan" : " and half to Scrip"}. Fixed at launch.
                   </span>
-                ))}
-                . Above the $750 Meteora&rsquo;s own service needs to graduate a stock-quoted curve by itself. A {PRESET.migrationFeePercentage}% graduation fee;
-                the graduated pool collects its fee in the stock.
-              </Row>
-              <Row k="A stock-pair">
-                Meteora asks for launch mechanics tuned to tokenized stocks. Pricing a launch in one makes every fee a share of that stock, and a Plan&rsquo;s escrow
-                holds the same stock, so a fee needs no swap to reach a saver.
-              </Row>
-              <Row k="Open to anyone today">
-                xStocks carry a permanent delegate and a pause authority, which Meteora allows only with a token badge. Both badges, for DBC and DAMM v2, exist on
-                mainnet for all four:{" "}
-                {CURVE_STOCKS.map((s, i) => (
-                  <span key={s}>
+                </li>
+              ) : (
+                <li>
+                  <span className="sp-label">Fee claimer</span>
+                  <span className="v">{CURVE_SAVERS ? "A Scrip Plan" : "Scrip"}</span>
+                  <span className="s">
+                    {CURVE_SAVERS
+                      ? "The savers’ share moves from the curve into the Plan’s escrow in one instruction. No wallet holds it in between."
+                      : "Scrip’s half of each fee, after Meteora’s share, is claimed by Scrip’s fee key. The launcher claims their own half from the launch’s page."}
+                  </span>
+                </li>
+              )}
+              <li>
+                <span className="sp-label">Graduation</span>
+                <span className="v">{chooses ? "About $25,000 market cap" : "About $850 of the stock, at 10 October’s prices"}</span>
+                <span className="s">
+                  {chooses
+                    ? "From about $5,000, once about $7,800 of the stock has gone in, at 6 December’s prices; Meteora’s own service graduates it to DAMM v2. Earlier launches graduate at about $850 at 10 October’s prices."
+                    : "To Meteora DAMM v2: by Meteora’s own service when the curve is worth $750 or more, by anyone from its page otherwise. A demonstration graduates at about $15."}
+                </span>
+              </li>
+              <li>
+                <span className="sp-label">Liquidity</span>
+                <span className="v">Locked for good</span>
+                <span className="s">
+                  {chooses
+                    ? "Nobody can pull the pool. The locked positions keep earning fees for whoever owns them."
+                    : CURVE_SAVERS
+                      ? "Nobody can pull the pool, and the locked partner position keeps paying the Plan."
+                      : "Nobody can pull the pool: both positions are locked for good."}
+                </span>
+              </li>
+              <li>
+                <span className="sp-label">Supply</span>
+                <span className="v">Fixed at launch</span>
+                <span className="s">Immutable metadata and no mint authority: nobody can mint more.</span>
+              </li>
+            </ul>
+
+            <Label>Proof, on mainnet</Label>
+            <Facts prose>
+              <Fact k="Configs">
+                {configs.map((c, i) => (
+                  <span key={c.address}>
                     {i > 0 ? ", " : ""}
-                    <a href={explorerUrl("address", tokenBadge(DBC_PROGRAM_ID, new PublicKey(curveQuote(s).mint)).toBase58())}>{curveQuote(s).symbol}</a>
-                    {" / "}
-                    <a href={explorerUrl("address", tokenBadge(DAMM_V2_PROGRAM_ID, new PublicKey(curveQuote(s).mint)).toBase58())}>pool</a>
+                    <a href={explorerUrl("address", c.address)}>
+                      {nameOf(c.stock)} {c.kind}
+                    </a>
                   </span>
                 ))}
                 .
-              </Row>
-              <Row k="Not a vault">
-                Meteora&rsquo;s Dynamic Fee Sharing vault accepts only plain mints and refuses an xStock, so the claim names the Plan directly instead. Fewer moving
-                parts, and the fee never sits anywhere but the Plan.
-              </Row>
-              <Row k="What rests on trust">
-                The claim is signed by Scrip&rsquo;s saving service, which Meteora lets choose the receiver; it only ever names the Plan in the curve&rsquo;s own
-                stock, and every claim is public. A Scrip program instruction that claims into the Plan by itself is the next step.
-              </Row>
-            </div>
+              </Fact>
+              {CURVE_SAVERS ? (
+                <>
+                  <Fact k="Plans">
+                    {plans.map((p, i) => (
+                      <span key={p.stock}>
+                        {i > 0 ? ", " : ""}
+                        <a href={explorerUrl("address", p.address)}>{nameOf(p.stock)}</a>
+                        {p.sponsorHandle ? ` (@${p.sponsorHandle})` : ""}
+                      </span>
+                    ))}
+                    {plans.length > 0 ? "." : DEPLOYED_PLANS > 0 ? "The Plans could not be read just now." : "The Plans are read from the chain the moment they exist."}
+                  </Fact>
+                  {inflows.map((f) => (
+                    <Fact key={f.sig} k={dateUTC(f.at)}>
+                      <a href={explorerUrl("tx", f.sig)}>
+                        +{units(f.raw, f.decimals)} {nameOf(f.stock)} into its Plan, from {f.from}
+                      </a>
+                    </Fact>
+                  ))}
+                  <Fact k="Rehearsed">
+                    <code>npm run curve:rehearse</code> runs every step on a local validator holding Meteora&rsquo;s mainnet DBC and DAMM v2 programs, the
+                    stocks&rsquo; mints and Meteora&rsquo;s badges: the Plans, the configs, launches, buys, fees into the Plans, graduation, and a trade on the
+                    graduated pool with its fee into the Plan.
+                  </Fact>
+                </>
+              ) : null}
+              <Fact k="The code">
+                <a href={`${REPO}/src/lib/curve/preset.ts`}>preset.ts</a>, <a href={`${REPO}/src/lib/curve/build.ts`}>build.ts</a>,{" "}
+                <a href={`${REPO}/src/lib/curve/claims.ts`}>claims.ts</a>, <a href={`${REPO}/src/lib/curve/launches.ts`}>launches.ts</a>,{" "}
+                <a href={`${REPO}/scripts/curve.ts`}>curve.ts</a>.
+              </Fact>
+            </Facts>
+
+            {CURVE_SAVERS ? (
+              <>
+                <Label>{chooses ? "Half to savers, step by step" : "The preset, step by step"}</Label>
+                <MoneyTrail />
+                <Facts prose>
+                  <Fact k="1. A trade pays in stock">
+                    A curve&rsquo;s quote is a tokenized stock, so a buy pays in it and the fee is charged in it. The fee starts at {now.startingFeeBps / 100}%
+                    and falls to {now.endingFeeBps / 100}% in {rush}: an early bot pays more, a holder does not.
+                  </Fact>
+                  <Fact k="2. Straight into a Plan">
+                    Meteora&rsquo;s own <code>claim_trading_fee</code>, with a Scrip Plan as the receiver, moves the savers&rsquo; share from the curve&rsquo;s
+                    vault into that Plan&rsquo;s escrow, its own account in the same stock. One instruction; no wallet holds the fee in between. Scrip&rsquo;s
+                    saving service signs it every half hour, for every launch {chooses ? "that shares its fees" : "on every config"}.
+                  </Fact>
+                  <Fact k="3. The Plan matches savers">
+                    Every automatic save a member of the Plan makes is matched from that escrow, in stock, by Scrip&rsquo;s program: a share of the save, capped
+                    each month, priced against Pyth, never taken back.
+                  </Fact>
+                  <Fact k="4. Graduation keeps paying">
+                    When its curve is full a launch graduates to a Meteora DAMM v2 pool, launch token and stock, all liquidity locked for good;
+                    Meteora&rsquo;s own service graduates it. The locked partner position&rsquo;s fees go to the same Plan with <code>claim_position_fee</code>,
+                    and the partner&rsquo;s {PRESET.migrationFeePercentage}% graduation fee is moved in the same minute it is withdrawn.
+                  </Fact>
+                  <Fact k="Fee">
+                    {chooses ? (
+                      <>
+                        {now.startingFeeBps / 100}% falling to {now.endingFeeBps / 100}% in {now.decaySeconds} seconds, collected in the stock. Meteora keeps{" "}
+                        {all.meteora}% of each fee; of the rest the launcher chooses: all {all.launcher}% to them or to a wallet they name, or {half.launcher}% to
+                        them and {half.partner}% to savers. Earlier launches charge it over an hour and split it {pub.launcher}% and{" "}
+                        {pub.partner}%; the demonstration gives savers {demo.partner}%.
+                      </>
+                    ) : (
+                      <>
+                        {SCHEDULE.public.startingFeeBps / 100}% falling to {SCHEDULE.public.endingFeeBps / 100}% over an hour, collected in the stock. Meteora
+                        keeps {pub.meteora}% of each fee; the launcher keeps {pub.launcher}% and savers get {pub.partner}%. A demonstration gives its launcher
+                        none of it, so savers get {demo.partner}%.
+                      </>
+                    )}
+                  </Fact>
+                  <Fact k="Graduation">
+                    {chooses ? (
+                      <>
+                        A launch starts at about $5,000 of market cap and graduates to Meteora DAMM v2 at about $25,000, set in each stock at 6 December&rsquo;s
+                        prices:{" "}
+                        {CURVE_STOCKS.map((s, i) => (
+                          <span key={s}>
+                            {i > 0 ? ", " : ""}
+                            {MARKET_CAP[s].start} to {MARKET_CAP[s].graduate} {curveQuote(s).symbol}, once {thresholdUnits("all", s).toFixed(2)} has gone in
+                          </span>
+                        ))}
+                        . Earlier launches graduate at about $850 at 10 October&rsquo;s prices (
+                        {CURVE_STOCKS.map((s) => `${THRESHOLD.public[s]} ${curveQuote(s).symbol}`).join(", ")}).
+                      </>
+                    ) : (
+                      <>
+                        To Meteora DAMM v2 at about $850 of the stock at 10 October&rsquo;s prices:{" "}
+                        {CURVE_STOCKS.map((s, i) => (
+                          <span key={s}>
+                            {i > 0 ? ", " : ""}
+                            {THRESHOLD.public[s]} {curveQuote(s).symbol}
+                          </span>
+                        ))}
+                        .
+                      </>
+                    )}{" "}
+                    {chooses
+                      ? "A new launch graduates at about ten times the $750 Meteora’s own service needs to graduate a stock-quoted curve by itself; an earlier one worth less is graduated by anyone, from its page."
+                      : "Meteora’s own service graduates a stock-quoted curve worth $750 or more by itself; anyone graduates a smaller one, from its page."}{" "}
+                    A {PRESET.migrationFeePercentage}% graduation fee; the graduated pool collects its fee in the stock.
+                  </Fact>
+                  <Fact k="A stock-pair">
+                    Meteora asks for launch mechanics tuned to tokenized stocks. Pricing a launch in one makes every fee a part of that stock, and a
+                    Plan&rsquo;s escrow holds the same stock, so a fee needs no swap to reach a saver.
+                  </Fact>
+                  <Fact k="Open to anyone today">
+                    xStocks carry a permanent delegate and a pause authority, which Meteora allows only with a token badge. Both badges, for DBC and DAMM v2,
+                    exist on mainnet for all four:{" "}
+                    {CURVE_STOCKS.map((s, i) => (
+                      <span key={s}>
+                        {i > 0 ? ", " : ""}
+                        <a href={explorerUrl("address", tokenBadge(DBC_PROGRAM_ID, new PublicKey(curveQuote(s).mint)).toBase58())}>{curveQuote(s).symbol}</a>
+                        {" / "}
+                        <a href={explorerUrl("address", tokenBadge(DAMM_V2_PROGRAM_ID, new PublicKey(curveQuote(s).mint)).toBase58())}>pool</a>
+                      </span>
+                    ))}
+                    .
+                  </Fact>
+                  <Fact k="Not a vault">
+                    Meteora&rsquo;s Dynamic Fee Sharing vault accepts only plain mints and refuses an xStock, so the claim names the Plan directly instead.
+                    Fewer moving parts, and the fee never sits anywhere but the Plan.
+                  </Fact>
+                  <Fact k="What rests on trust">
+                    The claim is signed by Scrip&rsquo;s saving service, which Meteora lets choose the receiver; it only ever names the Plan in the
+                    curve&rsquo;s own stock, and every claim is public. A Scrip program instruction that claims into the Plan by itself is the next step.
+                  </Fact>
+                </Facts>
+              </>
+            ) : null}
           </div>
         </details>
 
-        <SiteSection label="Before you trade a launch">
-          <p className="sp-body">
-            <strong>A launch is a speculative token, not a stock and not a share of one. Scrip makes no claim about its price; it guarantees only where its fees go.</strong>{" "}
-            Each launch belongs to whoever launched it. The stocks are issued by Backed (xStocks): the issuer can freeze or move them, and dividends are
-            reinvested. Not offered to US persons.
-          </p>
-        </SiteSection>
-      </div>
-    </PageFrame>
+        <p className="sp-cv-fine">
+          <strong>A launch is a speculative token, not a stock and not a share of one. Scrip makes no claim about its price; it guarantees only where its fees go.</strong>{" "}
+          Each launch belongs to whoever launched it. The stocks are issued by Backed (xStocks): the issuer can freeze or move them, and dividends are
+          reinvested. Not offered to US persons.
+        </p>
+      </section>
+    </main>
   );
 }

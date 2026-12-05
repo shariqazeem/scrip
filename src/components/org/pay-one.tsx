@@ -7,6 +7,10 @@ import { CopyText } from "@/components/app/copy-text";
 import { bps, units as fmtUnits, usd } from "@/lib/format";
 import { MAX_REASON_LEN } from "@/lib/intake/memo";
 import { findAccount, fromBase64, signAndSend } from "@/lib/wallet/client";
+import { Slab } from "@/components/brand/slab";
+import { CutButton } from "@/components/brand/cut-button";
+import { StockTile } from "@/components/org/stock-tile";
+import { nameOf } from "@/lib/save/names";
 import { useTxToast } from "@/components/toast/use-tx-toast";
 
 /**
@@ -142,9 +146,9 @@ export function PayOne({ owner, cluster, site, prefill }: { owner: string; clust
           <input id="reason" className="sp-input" placeholder="September retainer" value={reason} maxLength={MAX_REASON_LEN} onChange={(e) => setReason(e.target.value)} />
         </div>
         <div className="sp-actions">
-          <button type="submit" className="sp-action is-primary is-big" disabled={!valid || !preview || phase === "signing" || phase === "confirming" || phase === "done"}>
+          <CutButton type="submit" disabled={!valid || !preview || phase === "signing" || phase === "confirming" || phase === "done"}>
             {phase === "signing" ? "Waiting for your wallet…" : phase === "done" ? "Paid" : valid ? `Pay ${usd(dollars)}` : "Pay"}
-          </button>
+          </CutButton>
         </div>
         {why ? (
           <p className="sp-why is-err">
@@ -188,9 +192,17 @@ export function PayOne({ owner, cluster, site, prefill }: { owner: string; clust
         <div className="sp-quote-head">What lands</div>
         {preview ? (
           <>
-            <div className="sp-quote-units">
-              {fmtUnits(stockUnits)}
-              <span className="sym">{preview.asset.symbol}</span>
+            <Slab record={{ id: preview.releaseId, paidUsd: dollars, rate: stockPct / 100 }} label="Pays" amount={usd(dollars)} width={320} height={96} />
+            <div className="sp-quote-stock">
+              <StockTile name={nameOf(preview.asset.symbol)} />
+              <span>
+                <b>
+                  {usd(Number(preview.stockUsdc) / 1e6)} in {nameOf(preview.asset.symbol)}
+                </b>
+                <small>
+                  {fmtUnits(stockUnits)} {preview.asset.symbol}
+                </small>
+              </span>
             </div>
             <div className="sp-quote-row">
               <span className="k">To</span>

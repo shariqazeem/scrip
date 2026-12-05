@@ -1,0 +1,86 @@
+/**
+ * ledger.css — the public record: the totals as a ruled grid of labelled figures in the wide
+ * face, then a wall of receipts, each drawn as its own slab. Every value is a token.
+ */
+.sp-lg-section {
+  margin-top: var(--s-7);
+}
+.sp-lg-section:first-child {
+  margin-top: 0;
+}
+.sp-lg-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  padding-bottom: var(--s-3);
+  margin: 0 0 var(--s-4);
+  border-bottom: var(--rule) solid var(--plum);
+  color: var(--plum);
+  line-height: 1.3;
+}
+.sp-lg-label a {
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-lg-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 0 var(--s-5);
+}
+.sp-lg-fact {
+  padding: var(--s-4) 0;
+  border-bottom: var(--rule) solid var(--line);
+  min-width: 0;
+}
+.sp-lg-fact .k {
+  margin: 0 0 var(--s-2);
+  line-height: 1.3;
+}
+.sp-lg-fact .v {
+  margin: 0;
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: var(--track-figure);
+  font-size: var(--t-title);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.sp-lg-fact .held {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.45;
+  color: var(--plum-soft);
+}
+.sp-lg-fact .note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--plum-soft);
+}
+/* The one total that leads: what became stock, on the payment's own colour. */
+.sp-lg-fact.is-lead {
+  grid-column: 1 / -1;
+  padding: var(--s-5);
+  background: var(--plum);
+  border-bottom: 0;
+  color: var(--white);
+}
+.sp-lg-fact.is-lead .k,
+.sp-lg-fact.is-lead .note {
+  color: var(--on-plum-soft);
+}
+.sp-lg-fact.is-lead .v {
+  font-size: clamp(40px, 11vw, var(--t-hero));
+}
+/* Stock someone else added: Blush. */
+.sp-lg-fact.is-added {
+  padding: var(--s-4);
+  background: var(--blush);
+  border-bottom: 0;
+}
+.sp-lg-fact.is-added .k,
+.sp-lg-fact.is-added .note {
+  color: var(--plum);
+}

@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint } from "@/lib/assets/registry";
 import { db } from "@/lib/db";
 import { intakes } from "@/lib/db/schema";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
  * the same transaction. An address with no register gets its stock part in escrow, to claim.
  */
 export async function POST(req: NextRequest) {
+  if (MAINNET_PAUSED) return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   const owner = await currentOwner();
   if (!owner) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   let body: { to?: unknown; dollars?: unknown; stockBps?: unknown; reason?: unknown; assetMint?: unknown; runId?: unknown };

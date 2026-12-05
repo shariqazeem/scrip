@@ -1,5 +1,6 @@
 import { type LogoSource, logoSource } from "@/lib/save/logo";
 import { unframe } from "@/lib/save/unframe";
+import { PALETTE } from "@/lib/brand/palette";
 
 export const runtime = "nodejs";
 
@@ -22,9 +23,9 @@ const g = globalThis as typeof globalThis & {
 const held = (g.__scripLogos ??= new Map<string, Held>());
 const inFlight = (g.__scripLogosInFlight ??= new Map<string, Promise<Uint8Array | null>>());
 
-// The stand-in's colours, from src/styles/tokens.css: --border and --ink-muted.
-const DISC = "#e4dfd3";
-const LETTER = "#5a5d66";
+// The stand-in's colours, from src/styles/tokens.css (lib/brand/palette.ts): a mist tile, a plum letter.
+const TILE = PALETTE.mist;
+const LETTER = PALETTE.plum;
 
 export async function GET(_req: Request, { params }: { params: Promise<{ mint: string }> }) {
   const { mint } = await params;
@@ -81,8 +82,8 @@ function image(body: Uint8Array): Response {
 function standIn(name: string): Response {
   const first = (name.trim()[0] ?? "").toUpperCase();
   const letter = /^[A-Z0-9]$/.test(first)
-    ? `<text x="64" y="64" dy=".35em" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="56" font-weight="600" fill="${LETTER}">${first}</text>`
+    ? `<text x="64" y="64" dy=".35em" text-anchor="middle" font-family="Archivo, Helvetica, Arial, sans-serif" font-size="60" font-weight="800" fill="${LETTER}">${first}</text>`
     : "";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}"><circle cx="64" cy="64" r="64" fill="${DISC}"/>${letter}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}"><rect width="${SIZE}" height="${SIZE}" fill="${TILE}"/>${letter}</svg>`;
   return new Response(svg, { headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=600" } });
 }

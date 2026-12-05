@@ -1,85 +1,105 @@
 /**
  * tokens.css — the SINGLE design-token source of truth for every Scrip surface.
  *
- * THE SUBJECT IS A RECEIPT. Paper, ink, ruled ledger lines, and the perforated edge of a pay
- * stub. One accent — document blue — on every interactive and brand element. Green and red
- * are reserved for money outcomes. Gold is a chip colour for the one metal on the registry
- * and nothing else.
+ * THE SLICE (the flagship identity, 1 December 2026; design/FLAGSHIP.md in the launch folder).
+ * A payment is a slab, Scrip makes one leaning cut, and the slice becomes stock. Two colours carry
+ * it: plum, the payment and every word; cut, the slice and the selected state. Blush is stock
+ * someone else added. Mist is a quiet panel. White is the ground. Green and red mean money
+ * outcomes and price moves, always beside ▲ or ▼, and nothing else. Hard corners, no shadows, no
+ * gradients. One family, Archivo: width 100 for words, width 125 and weight 800 for figures,
+ * headlines and the wordmark. Dollars first; units small beneath.
  *
  * Imported once in the root layout; every per-surface stylesheet ALIASES these
  * (`--line: var(--border)`) and never redeclares a palette value. Never write a raw hex in
  * a component or a page stylesheet.
  *
- * Fonts (--font-sans / --font-mono) are set on <html> by next/font in layout.tsx.
+ * The font variable (--font-archivo) is set on <html> by next/font in layout.tsx.
  */
 
 :root {
   /* clearance under the app shell's floating mode pill — consumed by shelled pages */
   --pill-clear: 4.75rem;
 
+  /* ── the palette — named once ───────────────────────────────────── */
+  --plum: #2e0f33;           /* the payment; every word */
+  --plum-deep: #1c0720;      /* pressed */
+  --cut: #ffa06a;            /* the slice; the selected state; the loud ground */
+  --blush: #ffd9c2;          /* stock someone else added */
+  --mist: #f4eff4;           /* a quiet panel */
+  --paper: #ffffff;          /* the ground */
+
   /* ── type families — defined ONCE, here ─────────────────────────── */
-  /* Words: Instrument Sans. Figures: IBM Plex Mono, tabular, at every size. The inner
-   * var() fallbacks keep font-family valid when a next/font variable is missing. */
-  --font-sans: var(--font-instrument, ui-sans-serif), system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono, ui-monospace), SFMono-Regular, "IBM Plex Mono", monospace;
-  /* The wordmark and a statement's title line, and nothing else. */
-  --font-serif: var(--font-fraunces, Georgia), "Iowan Old Style", serif;
+  /* Archivo does everything. The inner var() fallbacks keep font-family valid when the next/font
+   * variable is missing. --font-mono is kept as a name for figures and records: it is Archivo too,
+   * with tabular figures, set wide by the components that show a figure. */
+  --font-sans: var(--font-archivo, ui-sans-serif), system-ui, sans-serif;
+  --font-mono: var(--font-archivo, ui-sans-serif), system-ui, sans-serif;
+  --font-serif: var(--font-archivo, ui-sans-serif), system-ui, sans-serif;
+  /* A hash or an address, where every character must be told apart, and nowhere else. */
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --stretch-wide: 125%;      /* figures, headlines, the wordmark */
+  --stretch-text: 100%;      /* everything read */
+  --weight-figure: 800;
 
   /* ── surface + text ─────────────────────────────────────────────── */
-  --bg: #f7f5ef;             /* paper */
-  --surface: #ffffff;        /* the sheet */
-  --ink: #14161c;            /* primary text, everywhere */
-  --ink-muted: #5a5d66;      /* secondary text */
-  --ink-faint: #8b8e97;      /* tertiary / captions */
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --ink: var(--plum);        /* primary text, everywhere */
+  --ink-muted: #6b5670;      /* secondary text: 6.6:1 on white, 5.8:1 on mist */
+  --ink-faint: #8e7f91;      /* captions only */
 
-  /* ── brand accent — document blue, ALL interactive/brand elements ── */
-  --accent: #2b4acb;
-  --accent-strong: #1f3aa8;  /* hover / active */
-  --accent-soft: #e8edfb;    /* subtle wash (selected, hover) */
-  --accent-ink: #ffffff;     /* text on an accent fill */
-  --accent-border: #c9d4f4;
+  /* ── brand accent — plum on every interactive element ───────────── */
+  --accent: var(--plum);
+  --accent-strong: var(--plum-deep);
+  --accent-soft: var(--mist);    /* subtle wash (hover) */
+  --accent-ink: var(--paper);    /* text on a plum fill */
+  --accent-border: #d9ccdb;
+  /* The selected state: the cut's own colour, with plum on it. */
+  --select: var(--cut);
+  --select-ink: var(--plum);
 
   /* ── money-outcome semantics ONLY (never generic accents) ───────── */
-  --ok: #15803d;             /* settled / still held */
-  --ok-soft: #eef6f0;
-  --ok-border: #c3e3cd;
-  --err: #dc2626;            /* failed / refused */
-  --err-soft: #fdeeee;
-  --err-border: #f2cccc;
-  --warn: #b45309;           /* held, waiting, paused */
-  --warn-soft: #fbf1e6;
-  --warn-border: #ecdcb4;
+  --ok: #0a7a3c;             /* received, settled, up: 5.5:1 on white */
+  --ok-soft: #e7f4ec;
+  --ok-border: #bfe3cc;
+  --err: #d92d20;            /* failed, refused, down */
+  --err-soft: #fcebea;
+  --err-border: #f4c7c3;
+  /* Waiting, held, paused: calm, never an alarm, and never the cut's colour. */
+  --warn: var(--ink-muted);
+  --warn-soft: var(--mist);
+  --warn-border: #dccfdd;
 
   /* ── the one metal on the registry: its chip, and nothing else ──── */
   --gold: #9a6f1e;
   --gold-soft: #fbf3e3;
   --gold-border: #ecdcb8;
 
-  /* ── lines + elevation ──────────────────────────────────────────── */
-  --border: #e4dfd3;         /* a ruled line */
-  --border-strong: #cdc5b4;  /* a heavier rule */
-  --shadow-sm: 0 1px 2px rgba(20, 22, 28, 0.05);
-  --shadow-sheet: 0 1px 0 rgba(20, 22, 28, 0.04), 0 12px 28px -18px rgba(20, 22, 28, 0.22);
-  --shadow-float: 0 20px 48px -26px rgba(20, 22, 28, 0.3);
-  --scrim: rgba(247, 245, 239, 0.86);
+  /* ── lines + elevation: hard edges, no shadows ──────────────────── */
+  --border: #e3d8e4;         /* a ruled line, 1.5 px */
+  --border-strong: var(--plum);  /* a rule that means it */
+  --shadow-sm: none;
+  --shadow-sheet: none;
+  --shadow-float: 0 0 0 1.5px var(--plum);
+  --scrim: rgba(255, 255, 255, 0.92);
 
-  /* ── inverse: the dark surfaces — the printer, the floor, the close ─ */
-  --ink-inverse: #f4f2ee;
-  --ink-inverse-muted: #b3b6bf;
-  --ink-inverse-faint: #7c808c;
-  --border-inverse: #2c2f38;
-  --surface-inverse: #14161c;
-  --surface-inverse-raised: #1f222b;
-  --accent-inverse: #9db0f7;      /* document blue, lifted for dark ground */
-  --ok-inverse: #5fcf85;          /* settled, on dark */
-  --err-inverse: #f27b7b;         /* failed / down, on dark */
-  --glow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  /* ── inverse: the plum ground ───────────────────────────────────── */
+  --ink-inverse: var(--paper);
+  --ink-inverse-muted: #c9b9cc;   /* 9.2:1 on plum */
+  --ink-inverse-faint: #a894ab;
+  --border-inverse: #4a2650;
+  --surface-inverse: var(--plum);
+  --surface-inverse-raised: #3f1a45;
+  --accent-inverse: var(--cut);
+  --ok-inverse: #5fd08f;
+  --err-inverse: #ff8a80;
+  --glow: none;
 
-  /* ── radii (6/10/16, + pill for status chips ONLY) ──────────────── */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
-  --r-pill: 999px;
+  /* ── corners: hard. The names stay so every surface follows at once. ── */
+  --r-sm: 0;
+  --r-md: 0;
+  --r-lg: 0;
+  --r-pill: 0;
 
   /* ── spacing — 8pt rhythm (4 is the half-step) ──────────────────── */
   --s-1: 4px;
@@ -100,42 +120,69 @@
   --measure-wide: 1040px;    /* a two-column surface */
 
   /* ── type scale — the single source ─────────────────────────────── */
-  --fs-display: clamp(2.4rem, 1.3rem + 4.4vw, 3.9rem);
-  --lh-display: 1.04;
-  --tracking-display: -0.028em;
+  --fs-display: clamp(2.5rem, 1.2rem + 5vw, 4.6rem);
+  --lh-display: 0.98;
+  --tracking-display: -0.03em;
 
-  --fs-h1: clamp(1.9rem, 1.3rem + 2.4vw, 2.8rem);
-  --lh-h1: 1.08;
-  --tracking-h1: -0.022em;
+  --fs-h1: clamp(1.9rem, 1.2rem + 2.8vw, 3rem);
+  --lh-h1: 1.02;
+  --tracking-h1: -0.025em;
 
-  --fs-h2: clamp(1.4rem, 1.15rem + 1.2vw, 1.9rem);
-  --lh-h2: 1.18;
-  --tracking-h2: -0.014em;
+  --fs-h2: clamp(1.35rem, 1.1rem + 1.2vw, 1.85rem);
+  --lh-h2: 1.12;
+  --tracking-h2: -0.015em;
 
-  --fs-lead: clamp(1.08rem, 1rem + 0.45vw, 1.25rem);
-  --lh-lead: 1.5;
-  --tracking-lead: -0.006em;
+  --fs-lead: clamp(1.06rem, 1rem + 0.4vw, 1.2rem);
+  --lh-lead: 1.45;
+  --tracking-lead: -0.005em;
 
   --fs-body: 1rem;
-  --lh-body: 1.6;
+  --lh-body: 1.55;
 
   --fs-small: 0.875rem;
   --fs-caption: 0.8125rem;
 
-  --fs-mono: 0.8125rem;      /* data, addresses, hashes */
-  --tracking-mono: 0.01em;
+  --fs-mono: 0.8125rem;      /* records: dates, addresses, hashes */
+  --tracking-mono: 0;
 
-  /* the units: the largest thing on any page they appear on */
-  --fs-units: clamp(2.6rem, 1.4rem + 5vw, 4.6rem);
-  --fs-units-sm: clamp(1.6rem, 1.2rem + 1.6vw, 2.2rem);
+  /* Dollars are the figure; the units sit small beneath them. */
+  --fs-figure: clamp(2.8rem, 1.5rem + 5.6vw, 5.2rem);
+  --fs-figure-sm: clamp(1.7rem, 1.25rem + 1.8vw, 2.4rem);
+  --fs-units: var(--fs-figure);
+  --fs-units-sm: var(--fs-figure-sm);
 
-  /* ── motion — 3 durations, 2 easings ────────────────────────────── */
-  --dur-1: 160ms;  /* micro: hover, tap */
-  --dur-2: 320ms;  /* the one moment: the stub prints */
-  --dur-3: 640ms;
-  --dur-4: 1200ms; /* a scene: a number rolling to its value, a diagram playing */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.42, 0.5, 1);
+  /* ── the kit's names (design/flagship/kit/tokens.css), as aliases ── */
+  --white: var(--paper);
+  --up: var(--ok);
+  --down: var(--err);
+  --plum-soft: var(--ink-muted);
+  --on-plum-soft: var(--ink-inverse-muted);
+  --line: var(--border);
+  --rule: 1.5px;             /* every line and outline */
+  --gutter: 24px;            /* a phone screen's side margin */
+  --lean: 0.2;               /* the one angle: 1 across for every 5 up (11.31°) */
+  --lean-deg: -11.31deg;     /* for skewX() */
+  --t-hero: 72px;            /* the one dollar figure on a screen */
+  --t-figure: 48px;          /* totals */
+  --t-title: 30px;           /* the one question */
+  --t-row: 18px;             /* names and dollars in a table */
+  --t-body: 15px;
+  --t-small: 13px;
+  --t-label: 11px;           /* uppercase, tracked */
+  --track-figure: -0.04em;
+  --track-label: 0.12em;
+
+  /* ── motion: the cut drops, the slice slides up and locks. No bounce. ── */
+  --dur-1: 120ms;  /* the cut drops; hover, tap */
+  --dur-2: 240ms;  /* the slice slides up the cut and locks */
+  --dur-3: 480ms;
+  --dur-4: 1200ms; /* a scene: a figure rolling to its value */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cut-drop: var(--dur-1);
+  --slice-slide: var(--dur-2);
+  --ease-cut: cubic-bezier(0.3, 0, 0.1, 1);
+  --ease-slide: cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 
 /* prefers-reduced-motion COLLAPSES everything: all motion rides these tokens. */
@@ -158,6 +205,7 @@ body {
 
 html {
   font-family: var(--font-sans);
+  font-stretch: var(--stretch-text);
 }
 
 body {
@@ -168,19 +216,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Headlines are the wide face: the same width as the figures and the wordmark. */
+h1 {
+  font-stretch: var(--stretch-wide);
+  font-weight: 800;
+}
+h2 {
+  font-stretch: 112.5%;
+  font-weight: 750;
+}
+
 /* The Tailwind reset leaves border-color at currentColor; our hairline is the token. */
 * {
   border-color: var(--border);
 }
 
 ::selection {
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--cut);
+  color: var(--plum);
 }
 
-/* Visible focus, everywhere, in the accent. */
+/* Visible focus, everywhere, in plum: the cut on white is too light to be a focus ring. */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: var(--r-sm);
+  border-radius: 0;
 }

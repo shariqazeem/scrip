@@ -1,7 +1,7 @@
 import "server-only";
 
 import { type Connection, PublicKey } from "@solana/web3.js";
-import { and, asc, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { readReceiptAccount, receiptFromTransaction, receiptInTransaction, writerOf } from "@/lib/book/read-receipt";
 import { decodeBook, decodeGrant, decodeHandle } from "@/lib/book/decode";
 import { db } from "@/lib/db";
@@ -382,14 +382,15 @@ export async function indexBooks(conn: Connection = connection(), now = Math.flo
     const h = decodeHandle(account.data);
     if (h.ok) kindOf.set(h.value.owner, h.value.kind);
   }
-  let n = 0;
+  type Row = Omit<typeof books.$inferInsert, "id"> & { owner: string; pda: string; slug: string };
+  const rows: Row[] = [];
   for (const { pubkey, account } of accounts) {
     const b = decodeBook(account.data);
     if (!b.ok) continue;
     const rent = Number(await rentFor(conn, account.data.length));
     const nums = [b.value.rule.floorUsdc, b.value.rule.capUsdc, b.value.rule.watermark].map((v) => toSafeNumber(v, "rule"));
     if (nums.some((x) => !x.ok)) continue;
-    const row = {
+    rows.push({
       owner: b.value.owner,
       pda: pubkey.toBase58(),
       slug: b.value.slug,
@@ -407,14 +408,61 @@ export async function indexBooks(conn: Connection = connection(), now = Math.flo
       floatLamports: Math.max(0, account.lamports - rent),
       kind: kindOf.get(b.value.owner) ?? "person",
       seenAt: now,
-    };
-    await db
-      .insert(books)
-      .values({ id: newId("book"), ...row })
-      .onConflictDoUpdate({ target: books.pda, set: row });
-    n += 1;
+    });
   }
+  const onChain = accounts.map((a) => a.pubkey.toBase58());
+  // A handle held in the cache by a register gone from the chain, and by another owner's live
+  // register now, is freed first: the old row keeps its owner (old receipts) but not the name.
+  const cached = await db.select({ owner: books.owner, pda: books.pda, slug: books.slug }).from(books);
+  for (const c of slugsToFree(cached, rows)) {
+    await db.update(books).set({ slug: `${c.slug}~${c.pda.slice(0, 8)}`, ruleEnabled: 0, published: 0 }).where(eq(books.owner, c.owner));
+  }
+  // One row per owner: a register re-opened under a new program has a new address, the same owner,
+  // and takes over the owner's row, its published flag included. Until 5 Dec 2026 rows were keyed by
+  // address, so @scrip's re-opened register collided with its own old row on every run, and the
+  // run stopped there: 430 refusals in the log, and no register after it reached the cache.
+  let n = 0;
+  for (const row of rows) {
+    try {
+      await db
+        .insert(books)
+        .values({ id: newId("book"), ...row })
+        .onConflictDoUpdate({ target: books.owner, set: row });
+      n += 1;
+    } catch (err) {
+      console.warn(`[indexer] the register ${row.pda} was not cached: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  // A savings record gone from the chain keeps its row (old receipts still name its handle), but
+  // its rule can never run again.
+  const saving = await db.select({ pda: books.pda }).from(books).where(eq(books.ruleEnabled, 1));
+  const gone = closedBooks(
+    saving.map((r) => r.pda),
+    onChain,
+  );
+  if (gone.length > 0) await db.update(books).set({ ruleEnabled: 0 }).where(inArray(books.pda, gone));
   return ok(n);
+}
+
+/**
+ * The savings records the cache still has saving whose account is no longer on the chain: closed,
+ * so their rule can never run again. On 5 Dec 2026 the cache said ten wallets saved every payment
+ * where the saving service watched six: the 15 Nov wind-down had closed five registers of the first
+ * program, and nothing told their rows. An empty listing proves nothing, so it closes nothing.
+ */
+export function closedBooks(savingInCache: readonly string[], onChain: readonly string[]): string[] {
+  if (onChain.length === 0) return [];
+  const live = new Set(onChain);
+  return savingInCache.filter((pda) => !live.has(pda));
+}
+
+export type BookKey = { readonly owner: string; readonly pda: string; readonly slug: string };
+
+/** Cached rows whose register is gone from the chain and whose handle another owner's live register holds now. */
+export function slugsToFree(cached: readonly BookKey[], live: readonly BookKey[]): BookKey[] {
+  const livePdas = new Set(live.map((l) => l.pda));
+  const holder = new Map(live.map((l) => [l.slug, l.owner]));
+  return cached.filter((c) => !livePdas.has(c.pda) && holder.has(c.slug) && holder.get(c.slug) !== c.owner);
 }
 
 /** Mirror every Grant account: the schedule, what has vested, the float. The reasons come with the receipts. */

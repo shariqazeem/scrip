@@ -1,6 +1,7 @@
 import {
   ActivationType,
   BaseFeeMode,
+  type BuildCurveBaseParams,
   CollectFeeMode,
   type ConfigParameters,
   DammV2DynamicFeeMode,
@@ -36,13 +37,14 @@ import { type Asset, assetBySymbol } from "@/lib/assets/registry";
  *                         no swap to match a saver
  *   fees in the quote     collect-fee mode QuoteToken on the curve and after migration: every fee
  *                         is the stock, the one thing that stock's Plan pays
- *   a decaying fee        starts at 25% and falls to 1% over the first hour: a sniper pays the
- *                         savers, a holder does not
+ *   a decaying fee        starts at 25% and falls to 1% over the first hour on the first preset
+ *                         (in a minute since 6 December): a sniper pays, a holder does not
  *   creator share         half on the public preset, so a launcher has a reason to; none on a
  *                         demonstration (every fee goes to savers, none to whoever launched it)
- *   graduation            about $850 of the stock on the public preset, above the $750 Meteora's
- *                         own migration keepers need for a stock quote, so Meteora graduates a full
- *                         curve by itself; about $15 on a demonstration, graduated by hand
+ *   graduation            about $850 of the stock on the public preset at 10 October's prices,
+ *                         above the $750 Meteora's own migration keepers need for a stock quote, so
+ *                         Meteora graduated a full curve by itself (below it since the stocks fell,
+ *                         and anyone graduates it from its page); about $15 on a demonstration
  *   all liquidity locked  partner and creator positions locked for good at graduation: nobody can
  *                         pull the pool, and the locked partner position keeps paying the Plan
  *   immutable token       nobody can mint more or change the metadata after launch
@@ -50,6 +52,19 @@ import { type Asset, assetBySymbol } from "@/lib/assets/registry";
  * Meteora's Dynamic Fee Sharing vault is not used: it accepts only plain mints and refuses an
  * xStock's permanent delegate. The receiver-claim does the same job with fewer moving parts.
  * Nothing here makes a claim about a launch's price; only about its fees.
+ *
+ * Since 6 December 2026 a launch chooses who gets its fees, the way pump.fun lets a creator:
+ *
+ *   all     every fee after Meteora's fifth to the launcher, or to a wallet they name (the launch
+ *           transaction hands the pool's creator to it with Meteora's `transfer_pool_creator`, and
+ *           that wallet claims for itself); every position locked to the creator at graduation
+ *   half    half to the launcher, half to savers through the Plans, as the first preset did
+ *
+ * Both start at about $5,000 of market cap and graduate at about $25,000 (about $7,800 of the
+ * stock raised, ten times Meteora's $750), and their fee falls from 25% to 1% in one minute, not
+ * one hour: an hour of high fees kept buyers away, while a launch's early bots trade in its first
+ * minute, and pay the fee's owners for it. The first preset's two kinds, `public` and
+ * `demonstration`, stay readable for the launches made on them; new launches use these.
  */
 
 export const DBC_PROGRAM_ID = new PublicKey("dbcij3LWUppWqq96dh6gJWwBifmcGfLSB5D4DuSMaqN");
@@ -87,48 +102,122 @@ export function tokenBadge(program: PublicKey, mint: PublicKey): PublicKey {
   return PublicKey.findProgramAddressSync([Buffer.from("token_badge"), mint.toBuffer()], program)[0];
 }
 
-export type CurveKind = "public" | "demonstration";
+export type CurveKind = "public" | "demonstration" | "all" | "half";
+
+/** The kinds a new launch chooses from since 6 December 2026: who gets the fees. */
+export const LAUNCH_KINDS = ["all", "half"] as const;
+export type LaunchKind = (typeof LAUNCH_KINDS)[number];
+
+export function isLaunchKind(k: unknown): k is LaunchKind {
+  return typeof k === "string" && (LAUNCH_KINDS as readonly string[]).includes(k);
+}
+
+/** Every kind a config on chain can be, in the order the CLI makes them. */
+export const CURVE_KINDS: readonly CurveKind[] = ["public", "demonstration", "all", "half"];
+
+export function isCurveKind(k: unknown): k is CurveKind {
+  return typeof k === "string" && (CURVE_KINDS as readonly string[]).includes(k);
+}
 
 /**
- * Where a curve graduates, in units of its stock (not dollars, not raw), set from Jupiter's
- * prices on 10 October 2026: QQQx $752.17, SPYx $778.90, TSLAx $382.53, NVDAx $230.01.
+ * Where the first preset's curves graduate, in units of their stock (not dollars, not raw), set
+ * from Jupiter's prices on 10 October 2026: QQQx $752.17, SPYx $778.90, TSLAx $382.53, NVDAx $230.01.
  */
-export const THRESHOLD: Readonly<Record<CurveKind, Readonly<Record<CurveStock, number>>>> = {
-  /** About $850: above the $750 Meteora's keepers need to graduate a stock-quoted curve themselves. */
+export const THRESHOLD: Readonly<Record<"public" | "demonstration", Readonly<Record<CurveStock, number>>>> = {
+  /** About $850 at 10 October's prices, above the $750 Meteora's keepers need; since the stocks fell (QQQx about $650, NVDAx about $133 on 6 December) some are below it, and anyone graduates those from the launch's page. */
   public: { QQQx: 1.15, SPYx: 1.1, TSLAx: 2.25, NVDAx: 3.75 },
   /** About $15: low enough for the founder's own buys to fill and graduate it. */
   demonstration: { QQQx: 0.02, SPYx: 0.02, TSLAx: 0.04, NVDAx: 0.065 },
 };
 
+/**
+ * Where a launch on `all` or `half` starts and graduates, as market caps in units of its stock:
+ * about $5,000 and about $25,000, from Jupiter's prices on 6 December 2026 (QQQx $650, SPYx $725,
+ * TSLAx $407, NVDAx $133.50). `launchRaise` turns them into the amount raised at graduation, about
+ * $7,780 of the stock for each at those prices. Written once into each config on chain, so these
+ * numbers can never change for a config that exists; a new pair would be a new config.
+ */
+export const MARKET_CAP: Readonly<Record<CurveStock, { readonly start: number; readonly graduate: number }>> = {
+  QQQx: { start: 7.7, graduate: 38.5 },
+  SPYx: { start: 6.9, graduate: 34.5 },
+  TSLAx: { start: 12.3, graduate: 61.5 },
+  NVDAx: { start: 37.5, graduate: 187.5 },
+};
+
+/**
+ * The share of supply a launch on `all` or `half` keeps for its pool at graduation, in percent:
+ * Meteora's own market-cap formula (`calculateAdjustedPercentageSupplyOnMigration`, with no vesting
+ * and no leftover), so the price grows fivefold along the curve, net of the graduation fee.
+ */
+export function launchMigrationPercent(stock: CurveStock): number {
+  const k = Math.sqrt(MARKET_CAP[stock].start / MARKET_CAP[stock].graduate) * (1 - PRESET.migrationFeePercentage / 100);
+  return (100 * k) / (1 + k);
+}
+
+/**
+ * What a launch on `all` or `half` raises before it graduates, in units of its stock, rounded to
+ * a hundredth. The rounding matters: Meteora's program rounds the 2% graduation fee UP, and its
+ * SDK does not, so an amount whose 98% is not a whole number of raw units leaves the program a
+ * fraction of a token short of its own supply check, and it refuses the config (InvalidTokenSupply,
+ * found simulating the first of these on 6 December 2026). A hundredth of an 8-decimal stock is a
+ * million raw units, whose 98% always is.
+ */
+export function launchRaise(stock: CurveStock): number {
+  const exact = (MARKET_CAP[stock].graduate * launchMigrationPercent(stock)) / (100 - PRESET.migrationFeePercentage);
+  return Math.round(exact * 100) / 100;
+}
+
+/** A fee schedule: from `startingFeeBps` to `endingFeeBps` in `periods` equal steps over `decaySeconds`. */
+export type FeeSchedule = { readonly startingFeeBps: number; readonly endingFeeBps: number; readonly decaySeconds: number; readonly periods: number };
+
+const HOUR: FeeSchedule = { startingFeeBps: 2_500, endingFeeBps: 100, decaySeconds: 3_600, periods: 60 };
+const MINUTE: FeeSchedule = { startingFeeBps: 2_500, endingFeeBps: 100, decaySeconds: 60, periods: 6 };
+
+/** Each kind's trading-fee schedule: an hour on the first preset, a minute since 6 December 2026. */
+export const SCHEDULE: Readonly<Record<CurveKind, FeeSchedule>> = { public: HOUR, demonstration: HOUR, all: MINUTE, half: MINUTE };
+
 export const PRESET = {
   totalSupply: 1_000_000_000,
-  startingFeeBps: 2_500,
-  endingFeeBps: 100,
-  feeDecaySeconds: 3_600,
-  feePeriods: 60,
-  /** Of the partner-side trading fee, what the launcher keeps. None on a demonstration. */
-  creatorTradingFeePercentage: { public: 50, demonstration: 0 } as Readonly<Record<CurveKind, number>>,
+  /** The schedule of a new launch (`all`, `half`); the first preset's is `SCHEDULE.public`. */
+  startingFeeBps: MINUTE.startingFeeBps,
+  endingFeeBps: MINUTE.endingFeeBps,
+  /** Of the partner-side trading fee, what the launcher (the pool's creator) keeps. */
+  creatorTradingFeePercentage: { public: 50, demonstration: 0, all: 100, half: 50 } as Readonly<Record<CurveKind, number>>,
   /** Of the quote at migration: a fee split between partner (the Plan) and creator. */
   migrationFeePercentage: 2,
-  migrationCreatorFeePercentage: { public: 50, demonstration: 0 } as Readonly<Record<CurveKind, number>>,
+  migrationCreatorFeePercentage: { public: 50, demonstration: 0, all: 100, half: 50 } as Readonly<Record<CurveKind, number>>,
+  /** Of the liquidity locked at graduation, the creator's share; the partner's is the rest. */
+  creatorLockedLiquidityPercentage: { public: 50, demonstration: 50, all: 100, half: 50 } as Readonly<Record<CurveKind, number>>,
   migratedPoolFeeBps: 100,
+  /** The first preset's share of supply at migration; `all` and `half` take theirs from their market caps (`launchMigrationPercent`). */
   percentageSupplyOnMigration: 20,
 } as const;
 
 /** Meteora's own share of every DBC trading fee: a fifth, set by Meteora, not by this config. */
 export const METEORA_PROTOCOL_FEE_PERCENT = 20;
 
-/** The trading fee, in basis points, `seconds` after a launch: 25% falling to 1% in 60 one-minute steps. */
-export function feeBpsAt(seconds: number): number {
-  if (seconds < 0) return PRESET.startingFeeBps;
-  const period = Math.min(PRESET.feePeriods, Math.floor(seconds / (PRESET.feeDecaySeconds / PRESET.feePeriods)));
-  const r = Math.pow(PRESET.endingFeeBps / PRESET.startingFeeBps, 1 / PRESET.feePeriods);
-  return Math.max(PRESET.endingFeeBps, PRESET.startingFeeBps * Math.pow(r, period));
+/** Whether a kind sends any of its fee to the partner side (savers through the Plans, or Scrip while they are paused). */
+export function partnerShares(kind: CurveKind): boolean {
+  return PRESET.creatorTradingFeePercentage[kind] < 100;
 }
 
-/** The config parameters for a Scrip Curve launch config. Pure: the same inputs, the same config. */
-export function scripCurveConfig(kind: CurveKind, stock: CurveStock = "QQQx"): ConfigParameters {
-  return buildCurve({
+/**
+ * The trading fee, in basis points, `seconds` after a launch on `kind`: 25% falling to 1% in equal
+ * steps, the same exponential schedule Meteora charges (`FeeSchedulerExponential`).
+ */
+export function feeBpsAt(seconds: number, kind: CurveKind): number {
+  const s = SCHEDULE[kind];
+  if (seconds < 0) return s.startingFeeBps;
+  const period = Math.min(s.periods, Math.floor(seconds / (s.decaySeconds / s.periods)));
+  const r = Math.pow(s.endingFeeBps / s.startingFeeBps, 1 / s.periods);
+  return Math.max(s.endingFeeBps, s.startingFeeBps * Math.pow(r, period));
+}
+
+/** Everything a Scrip Curve config of `kind` in `stock` sets but its size: fees, graduation, liquidity, the token. */
+export function curveBaseParams(kind: CurveKind, stock: CurveStock): BuildCurveBaseParams {
+  const schedule = SCHEDULE[kind];
+  const creatorLocked = PRESET.creatorLockedLiquidityPercentage[kind];
+  return {
     token: {
       tokenType: TokenType.SPLToken,
       tokenBaseDecimal: TokenDecimal.SIX,
@@ -141,10 +230,10 @@ export function scripCurveConfig(kind: CurveKind, stock: CurveStock = "QQQx"): C
       baseFeeParams: {
         baseFeeMode: BaseFeeMode.FeeSchedulerExponential,
         feeSchedulerParam: {
-          startingFeeBps: PRESET.startingFeeBps,
-          endingFeeBps: PRESET.endingFeeBps,
-          numberOfPeriod: PRESET.feePeriods,
-          totalDuration: PRESET.feeDecaySeconds,
+          startingFeeBps: schedule.startingFeeBps,
+          endingFeeBps: schedule.endingFeeBps,
+          numberOfPeriod: schedule.periods,
+          totalDuration: schedule.decaySeconds,
         },
       },
       dynamicFeeEnabled: true,
@@ -160,14 +249,39 @@ export function scripCurveConfig(kind: CurveKind, stock: CurveStock = "QQQx"): C
       migratedPoolFee: { collectFeeMode: MigratedCollectFeeMode.QuoteToken, dynamicFee: DammV2DynamicFeeMode.Enabled, poolFeeBps: PRESET.migratedPoolFeeBps },
     },
     liquidityDistribution: {
-      partnerPermanentLockedLiquidityPercentage: 50,
+      partnerPermanentLockedLiquidityPercentage: 100 - creatorLocked,
       partnerLiquidityPercentage: 0,
-      creatorPermanentLockedLiquidityPercentage: 50,
+      creatorPermanentLockedLiquidityPercentage: creatorLocked,
       creatorLiquidityPercentage: 0,
     },
     lockedVesting: { totalLockedVestingAmount: 0, numberOfVestingPeriod: 0, cliffUnlockAmount: 0, totalVestingDuration: 0, cliffDurationFromMigrationTime: 0 },
     activationType: ActivationType.Timestamp,
-    percentageSupplyOnMigration: PRESET.percentageSupplyOnMigration,
-    migrationQuoteThreshold: THRESHOLD[kind][stock],
-  });
+  };
+}
+
+/** The config parameters for a Scrip Curve launch config. Pure: the same inputs, the same config. */
+export function scripCurveConfig(kind: CurveKind, stock: CurveStock = "QQQx"): ConfigParameters {
+  const base = curveBaseParams(kind, stock);
+  if (kind === "public" || kind === "demonstration") {
+    return buildCurve({ ...base, percentageSupplyOnMigration: PRESET.percentageSupplyOnMigration, migrationQuoteThreshold: THRESHOLD[kind][stock] });
+  }
+  return buildCurve({ ...base, percentageSupplyOnMigration: launchMigrationPercent(stock), migrationQuoteThreshold: launchRaise(stock) });
+}
+
+const thresholds = new Map<string, bigint>();
+
+/** Where a curve of `kind` in `stock` graduates, in raw units of the stock: what its config on chain holds. */
+export function thresholdRaw(kind: CurveKind, stock: CurveStock): bigint {
+  const key = `${kind}:${stock}`;
+  let t = thresholds.get(key);
+  if (t === undefined) {
+    t = BigInt(scripCurveConfig(kind, stock).migrationQuoteThreshold.toString());
+    thresholds.set(key, t);
+  }
+  return t;
+}
+
+/** The same, in units of the stock, for a sentence: 11.97 QQQx. */
+export function thresholdUnits(kind: CurveKind, stock: CurveStock): number {
+  return Number(thresholdRaw(kind, stock)) / 10 ** curveQuote(stock).decimals;
 }

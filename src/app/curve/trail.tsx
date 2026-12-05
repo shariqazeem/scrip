@@ -1,4 +1,3 @@
-import { ArrowDown } from "lucide-react";
 import "./trail.css";
 
 /**
@@ -26,8 +25,7 @@ export function MoneyTrail() {
             </div>
             {i < EDGES.length ? (
               <div className="sp-trail-edge">
-                <ArrowDown size={18} strokeWidth={2} aria-hidden />
-                <span className="mono">{EDGES[i]}</span>
+                <code>{EDGES[i]}</code>
               </div>
             ) : null}
           </li>
@@ -37,7 +35,7 @@ export function MoneyTrail() {
         <span className="n">After graduation</span>
         <span>
           Meteora DAMM v2 pool, launch token / stock, all liquidity locked. Its fees reach the same escrow with{" "}
-          <span className="mono">claim_position_fee</span>, receiver = the Plan.
+          <code>claim_position_fee</code>, receiver = the Plan.
         </span>
       </div>
     </figure>

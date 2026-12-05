@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { isStranger, outsideTeam } from "@/lib/team";
+import { isStranger, outsideTeam, paidByScrip } from "@/lib/team";
 import Link from "next/link";
 import { after } from "next/server";
 import { inArray } from "drizzle-orm";
@@ -14,7 +14,8 @@ import { type ReceiptRow, WINDOWS, firstMaturity, keepRate } from "@/lib/keep-ra
 import { plansSummary } from "@/lib/plan/read";
 import { allReceiptRows, indexBooks, indexGrants, indexReceipts, ledgerTotals, recentReceipts, refreshMeasurements, unitsByAsset } from "@/lib/ledger/indexer";
 import { indexSaves, saveTotals } from "@/lib/save/index-saves";
-import "@/components/app/live.css";
+import "@/components/stub/stub.css";
+import "./ledger.css";
 
 export const metadata: Metadata = {
   title: "Ledger",
@@ -23,9 +24,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * THE PUBLIC RECORD — a wall of stubs, newest first, and the aggregates above them.
+ * THE PUBLIC RECORD — the totals, then a wall of receipts, newest first, each drawn as its own slab.
  *
- * Every stub is a receipt account anyone can open. What is NOT here is a searchable balance
+ * Every receipt is an account anyone can open. What is NOT here is a searchable balance
  * with somebody's name on it; a handle appears only where its owner published the book.
  */
 export default async function LedgerPage() {
@@ -50,52 +51,77 @@ export default async function LedgerPage() {
   const now = Math.floor(Date.now() / 1000);
   const asRows = rows.map(toRow);
   const outside = outsideTeam(rows);
+  // Whose dollars each receipt moved: Scrip's (its own wallets, and anyone it paid to test) or
+  // everyone else's. The two add up to "Became stock", and a wallet Scrip paid never reads as a user.
+  const byScrip = rows.filter(paidByScrip);
+  const byOthers = rows.filter((r) => !paidByScrip(r));
+  const sumUsdc = (rs: typeof rows) => rs.reduce((n, r) => n + BigInt(r.paidUsdc), 0n);
+  const othersToTeam = byOthers.length - outside.receipts;
   // Kept apart for people outside the team: the team's own wallets include test wallets whose
-  // stock was moved on purpose, and a judge should not read those as "people sell".
-  const strangerRows = asRows.filter((r) => isStranger(r.recipient));
+  // stock was moved on purpose, and a judge should not read those as "people sell". A gift Scrip
+  // paid is left out too: holding it says nothing about a person's own saving.
+  const strangerRows = rows.filter((r) => isStranger(r.recipient) && !paidByScrip(r)).map(toRow);
+  const matchedByScrip =
+    !planTotals || planTotals.matchedUsdc === 0n
+      ? ""
+      : planTotals.byScrip.matchedUsdc === planTotals.matchedUsdc
+        ? ". All of it paid by Scrip, from Plans it sponsors"
+        : planTotals.byScrip.matchedUsdc > 0n
+          ? `. ${usdc(planTotals.byScrip.matchedUsdc)} of it paid by Scrip, from Plans it sponsors`
+          : "";
   const rates = WINDOWS.map((w) => ({ w, rate: keepRate(asRows, w, now), first: firstMaturity(asRows, w, now), outside: keepRate(strangerRows, w, now) }));
   const registered = units.filter((u) => assetByMint(u.asset));
   const unregistered = units.filter((u) => !assetByMint(u.asset));
 
   return (
-    <PageFrame eyebrow="Public record" title="Everything that has settled, and how much of it is still held." sub="Fed by receipts read off the chain and nothing else. Every stub is an account anyone can open, anchored to a transaction that already happened.">
-      <div className="sp-live">
-        <section className="sp-section">
-          <p className="sp-section-label">
-            <span>The aggregates</span>
-            <Link href="/docs/keep-rate">how keep-rate is measured</Link>
+    <PageFrame eyebrow="Public record" title="Everything saved and paid, and how much of it is still held." sub="Read from receipts on Solana and nothing else. Each one is an account anyone can open.">
+      <div className="sp-lg">
+        <section className="sp-lg-section">
+          <p className="sp-label sp-lg-label">
+            <span>The totals</span>
+            <Link href="/docs/keep-rate">How “still held” is measured</Link>
           </p>
-          <div className="sp-ledger-facts">
+          <div className="sp-lg-facts">
+            <Fact lead k="Became stock" v={usdc(totals.paidUsdc)} note="automatic saves and payments, at the dollars that went in; saves made once are counted beside" />
             <Fact k="Receipts" v={totals.receipts.toLocaleString("en-US")} note={`${totals.sweeps.toLocaleString("en-US")} automatic saves, ${(totals.receipts - totals.sweeps).toLocaleString("en-US")} payments`} />
             <Fact
-              k="To wallets outside the team"
-              v={outside.receipts.toLocaleString("en-US")}
-              note={`${outside.wallets} wallet${outside.wallets === 1 ? "" : "s"}. The team's own are named on /security and marked "team" on their stubs${outside.testers > 0 ? `; ${outside.testers} paid tester${outside.testers === 1 ? "" : "s"} (${outside.testerReceipts} receipt${outside.testerReceipts === 1 ? "" : "s"}) are counted apart and marked "paid tester"` : ""}`}
+              k="Paid by others"
+              v={usdc(sumUsdc(byOthers))}
+              note={
+                byOthers.length === 0
+                  ? "None yet: every receipt so far was paid with Scrip's money"
+                  : `${plural(outside.receipts, "receipt")} to ${plural(outside.wallets, "wallet")} outside the team, from their own money or someone else's${othersToTeam > 0 ? `, and ${plural(othersToTeam, "receipt")} to the team's wallets` : ""}`
+              }
             />
             <Fact
-              k="Saved now"
+              k="Paid by Scrip"
+              v={usdc(sumUsdc(byScrip))}
+              note={`${plural(byScrip.length, "receipt")} paid with Scrip's money: its own wallets saving and paying, and anyone it paid to test. Counted apart, so a wallet Scrip paid never reads as a user${outside.scripReceipts > 0 ? `; ${plural(outside.scripReceipts, "receipt")} of them went to ${plural(outside.scripWallets, "wallet")} outside the team` : ""}. The team's wallets are named on /security and tagged on their receipts${outside.testers > 0 ? `, ${plural(outside.testers, "paid tester")} tagged "paid tester"` : ""}`}
+            />
+            <Fact
+              k="Saved once"
               v={saved.saves.toLocaleString("en-US")}
               note={`${usdc(saved.paidUsdc)} by ${saved.savers} wallet${saved.savers === 1 ? "" : "s"}, ${saved.outsideSaves} of the saves outside the team. Listed by the chain under the save mark`}
             />
-            <Fact k="Value converted" v={usdc(totals.paidUsdc)} note="the slices and the payments, at the dollars that went in; saves now are counted above" />
             {planTotals && planTotals.plans > 0 ? (
               <Fact
-                k="Matched by Plans"
+                added
+                k="Added by Plans"
                 v={usdc(planTotals.matchedUsdc)}
-                note={`${planTotals.matches} match${planTotals.matches === 1 ? "" : "es"} from ${planTotals.plans} Plan${planTotals.plans === 1 ? "" : "s"} with ${planTotals.members} member${planTotals.members === 1 ? "" : "s"}, read from the chain; each match is on its save's receipt`}
+                note={`${planTotals.matches} time${planTotals.matches === 1 ? "" : "s"}, from ${planTotals.plans} Plan${planTotals.plans === 1 ? "" : "s"} with ${planTotals.members} member${planTotals.members === 1 ? "" : "s"}, read from the chain; each one is on its save's receipt${matchedByScrip}`}
               />
             ) : null}
             <Fact
               k="Units delivered"
               v={registered.length > 0 ? registered.map((u) => `${unitsFromRaw(u.amountRaw, assetByMint(u.asset)!.decimals)} ${assetByMint(u.asset)!.symbol}`).join(" · ") : units.length === 0 ? "0" : null}
-              held={registered.length === 0 && unregistered.length > 0 ? `${unregistered.reduce((n, u) => n + Number(u.count), 0)} receipts in mints not on the registry.` : null}
-              note={unregistered.length > 0 && registered.length > 0 ? "plus receipts in mints not on the registry, not counted" : "raw units, as the token accounts hold them"}
+              held={registered.length === 0 && unregistered.length > 0 ? `${unregistered.reduce((n, u) => n + Number(u.count), 0)} receipts in stocks not on Scrip's list.` : null}
+              note={unregistered.length > 0 && registered.length > 0 ? "plus receipts in stocks not on Scrip's list, not counted" : "as the wallets' own accounts hold them"}
             />
-            <Fact k="Wallets with the rule on" v={totals.rulesOn.toLocaleString("en-US")} note={`${totals.books.toLocaleString("en-US")} books opened`} />
+            <Fact k="Wallets saving every payment" v={totals.rulesOn.toLocaleString("en-US")} note={`${totals.books.toLocaleString("en-US")} savings records opened`} />
             {rates.map(({ w, rate, first, outside: out }) => (
               <Fact
                 key={w}
-                k={`Keep-rate at ${w} days`}
+                k={`Still held after ${w} days`}
                 v={rate.ok ? bps(rate.value.bps) : null}
                 held={rate.ok ? null : first ? `The first receipt is ${w} days old on ${dateUTC(first)}.` : rate.why}
                 note={
@@ -103,7 +129,7 @@ export default async function LedgerPage() {
                     ? `over ${rate.value.receipts} receipt${rate.value.receipts === 1 ? "" : "s"} and ${rate.value.recipients} wallet${rate.value.recipients === 1 ? "" : "s"}. ${
                         out.ok
                           ? `Outside the team: ${bps(out.value.bps)} over ${out.value.receipts} receipt${out.value.receipts === 1 ? "" : "s"}`
-                          : "All of them the team's own wallets, including test wallets whose stock was moved during testing; outside the team, none measured yet"
+                          : "All of them the team's own or paid by Scrip, including test wallets whose stock was moved during testing; outside the team, none measured yet"
                       }`
                     : undefined
                 }
@@ -112,13 +138,13 @@ export default async function LedgerPage() {
           </div>
         </section>
 
-        <section className="sp-section">
-          <p className="sp-section-label">
-            <span>Settled, newest first</span>
+        <section className="sp-lg-section">
+          <p className="sp-label sp-lg-label">
+            <span>Receipts, newest first</span>
             {events.length > 0 ? <span>{events.length} most recent</span> : null}
           </p>
           {events.length === 0 ? (
-            <EmptyStub note="This wall is fed by receipts read off the chain. The first sweep or payment to settle prints here with a link anyone can open." />
+            <EmptyStub note="This wall is read from receipts on Solana. The first automatic save or payment to settle appears here with a link anyone can open." />
           ) : (
             <div className="stub-wall">
               {events.map((e) => (
@@ -132,10 +158,12 @@ export default async function LedgerPage() {
   );
 }
 
-function Fact({ k, v, note, held }: { k: string; v: string | null; note?: string; held?: string | null }) {
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+function Fact({ k, v, note, held, lead = false, added = false }: { k: string; v: string | null; note?: string; held?: string | null; lead?: boolean; added?: boolean }) {
   return (
-    <div className="sp-ledger-fact">
-      <p className="k">{k}</p>
+    <div className={`sp-lg-fact${lead ? " is-lead" : ""}${added ? " is-added" : ""}`}>
+      <p className="k sp-label">{k}</p>
       {v !== null ? <p className="v">{v}</p> : <p className="held">{held}</p>}
       {note ? <p className="note">{note}</p> : null}
     </div>

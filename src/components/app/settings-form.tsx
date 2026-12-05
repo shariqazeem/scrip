@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, TriangleAlert } from "lucide-react";
 import { sol, usd, usdc } from "@/lib/format";
+import { DEFAULT_ALLOWANCE_USDC } from "@/lib/rule/slice";
 import { signRuleAction } from "./sign-rule";
 
 /**
@@ -12,7 +13,8 @@ import { signRuleAction } from "./sign-rule";
  */
 export function SettingsForm({ owner, delegatedAmount, floatLamports, sweepsCovered, ruleOn }: { owner: string; delegatedAmount: string; floatLamports: string; sweepsCovered: number; ruleOn: boolean }) {
   const router = useRouter();
-  const [allowance, setAllowance] = useState("1000");
+  // The form starts at the $200 every trust line promises; raising it is the owner's own choice and signature.
+  const [allowance, setAllowance] = useState(String(Number(DEFAULT_ALLOWANCE_USDC) / 1e6));
   const [floatSol, setFloatSol] = useState("0.05");
   const [withdrawSol, setWithdrawSol] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,43 +36,43 @@ export function SettingsForm({ owner, delegatedAmount, floatLamports, sweepsCove
   }
 
   return (
-    <div className="sp-org-form">
+    <div className="sp-set-form">
       <div className="sp-q-row">
-        <span className="k">Limit</span>
+        <span className="k sp-label">Limit</span>
         <span className="v">
           <span className="sp-input-wrap">
             <span className="sp-input-prefix">$</span>
-            <input className="sp-input is-mono" inputMode="decimal" value={allowance} onChange={(e) => setAllowance(e.target.value.replace(/[^0-9.]/g, ""))} />
+            <input className="sp-input is-mono" inputMode="decimal" aria-label="Limit, in dollars" value={allowance} onChange={(e) => setAllowance(e.target.value.replace(/[^0-9.]/g, ""))} />
           </span>
           <button type="button" className="sp-action" disabled={busy !== null || !ruleOn} onClick={() => void run("allowance", { action: "allowance", allowanceUsdc: String(Math.round(Number(allowance || 0) * 1e6)) }, `Limit set to ${usd(Number(allowance || 0))}.`)}>
             {busy === "allowance" ? "Waiting…" : "Set the limit"}
           </button>
         </span>
         <span className="note">
-          {usdc(BigInt(delegatedAmount))} left. The most Scrip can move from this wallet in total before you sign again, only into your chosen stock, only into this same wallet. Stopping is one token-program instruction, and Scrip cannot block it.
+          {usdc(BigInt(delegatedAmount))} left. The most Scrip can move from this wallet in total before you approve again, only into stock in this same wallet. Stop any time.
         </span>
       </div>
       <div className="sp-q-row">
-        <span className="k">Prepaid saves</span>
+        <span className="k sp-label">Prepaid saves</span>
         <span className="v">
           <span className="sp-input-wrap">
             <span className="sp-input-prefix">◎</span>
-            <input className="sp-input is-mono" inputMode="decimal" value={floatSol} onChange={(e) => setFloatSol(e.target.value.replace(/[^0-9.]/g, ""))} />
+            <input className="sp-input is-mono" inputMode="decimal" aria-label="Prepay, in SOL" value={floatSol} onChange={(e) => setFloatSol(e.target.value.replace(/[^0-9.]/g, ""))} />
           </span>
           <button type="button" className="sp-action" disabled={busy !== null} onClick={() => void run("float", { action: "float", lamports: String(Math.round(Number(floatSol || 0) * 1e9)) }, `Added ${sol(BigInt(Math.round(Number(floatSol || 0) * 1e9)))}.`)}>
             {busy === "float" ? "Waiting…" : "Prepay more"}
           </button>
         </span>
         <span className="note">
-          {sol(BigInt(floatLamports))} prepaid, about {sweepsCovered} saves. Each automatic save pays its receipt&rsquo;s deposit and a small fee for submitting it. Withdraw what is unused any time.
+          {sol(BigInt(floatLamports))} prepaid, about {sweepsCovered} saves. Each automatic save pays a small fee and its receipt&rsquo;s deposit. Withdraw what is unused any time.
         </span>
       </div>
       <div className="sp-q-row">
-        <span className="k">Withdraw prepaid SOL</span>
+        <span className="k sp-label">Withdraw prepaid SOL</span>
         <span className="v">
           <span className="sp-input-wrap">
             <span className="sp-input-prefix">◎</span>
-            <input className="sp-input is-mono" inputMode="decimal" placeholder="0.02" value={withdrawSol} onChange={(e) => setWithdrawSol(e.target.value.replace(/[^0-9.]/g, ""))} />
+            <input className="sp-input is-mono" inputMode="decimal" aria-label="Withdraw, in SOL" placeholder="0.02" value={withdrawSol} onChange={(e) => setWithdrawSol(e.target.value.replace(/[^0-9.]/g, ""))} />
           </span>
           <button type="button" className="sp-action is-quiet" disabled={busy !== null || Number(withdrawSol || 0) <= 0} onClick={() => void run("withdraw", { action: "withdraw", lamports: String(Math.round(Number(withdrawSol || 0) * 1e9)) }, "Withdrawn.")}>
             {busy === "withdraw" ? "Waiting…" : "Withdraw"}

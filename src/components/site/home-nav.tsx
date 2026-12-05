@@ -1,40 +1,30 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/wordmark";
-import { NavAccount, NavMenu } from "./nav-account";
+import { NavAccount, NavLinks, NavMenu, NavStart } from "./nav-account";
 import "@/app/front.css";
 
 /**
- * THE PUBLIC NAV, ON PAPER — on the front page and every page a stranger reads. Scrip, For
- * teams, Launchpad (Scrip Curve), Proof, the way into your savings, and the one primary action,
- * Start saving. On a phone: the mark, your savings, and a menu for the rest. The dark floor's nav
- * lives only on /proof.
+ * THE PUBLIC NAV — on the front door and every page a stranger reads (the flagship identity,
+ * 1 December 2026). The lockup; Savings · Market · Launchpad · Teams · Proof; and the one primary
+ * action, "Start saving", as the small mark-shaped button. On a phone: the lockup, the way into
+ * your savings (Sign in, or Your savings), and a menu for the rest.
  *
- * On the front door itself the start is the hero, already on the screen, so the nav does not
- * repeat it; elsewhere it opens the front door at its top, never a scroll to an anchor.
+ * On the front door the start is already on the screen, so "Start saving" there puts the focus on
+ * the start's own button and never scrolls to an anchor; elsewhere it opens the front door.
  */
 export function HomeNav({ front = false }: { front?: boolean } = {}) {
   return (
     <nav className="sp-home-nav" aria-label="Scrip">
-      <Link href="/" className="sp-home-brand" aria-label="Scrip home">
-        <Wordmark size={22} />
-      </Link>
-      <span className="sp-home-nav-spacer" />
-      <Link href="/teams" className="sp-home-nav-link is-wide">
-        For teams
-      </Link>
-      <Link href="/curve" className="sp-home-nav-link is-wide">
-        Launchpad
-      </Link>
-      <Link href="/proof" className="sp-home-nav-link is-wide">
-        Proof
-      </Link>
-      <NavAccount />
-      {front ? null : (
-        <Link href="/" className="sp-home-nav-save is-wide">
-          Start saving
+      <div className="sp-home-nav-in">
+        <Link href="/" className="sp-home-brand" aria-label="Scrip home">
+          <Wordmark size={30} />
         </Link>
-      )}
-      <NavMenu />
+        <NavLinks />
+        <span className="sp-home-nav-spacer" />
+        <NavAccount />
+        <NavStart front={front} />
+        <NavMenu />
+      </div>
     </nav>
   );
 }

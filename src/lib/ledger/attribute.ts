@@ -3,7 +3,7 @@ import { USDC_MINT } from "@/lib/assets/registry";
 import { START_MEMO, startedWith } from "@/lib/start/memo";
 import { type Outcome, held, ok } from "@/lib/outcome";
 import { usdcAta } from "@/lib/rule/instructions";
-import { SCRIP_PROGRAM_ID } from "@/lib/solana/program";
+import { FIRST_PROGRAM_ID, SCRIP_PROGRAM_ID } from "@/lib/solana/program";
 import { transactionsFor } from "@/lib/solana/batch";
 
 /**
@@ -29,8 +29,8 @@ export function isStartLog(logs: readonly string[] | null | undefined): boolean 
 
 /** Scrip's program ran in this transaction. */
 function invokesScrip(logs: readonly string[] | null | undefined): boolean {
-  const mark = `Program ${SCRIP_PROGRAM_ID.toBase58()} invoke`;
-  return (logs ?? []).some((l) => l.startsWith(mark));
+  const marks = [SCRIP_PROGRAM_ID, FIRST_PROGRAM_ID].map((id) => `Program ${id.toBase58()} invoke`);
+  return (logs ?? []).some((l) => marks.some((m) => l.startsWith(m)));
 }
 
 export { startedWith };

@@ -3,32 +3,32 @@
   "feeClaimer": "9zzN2FkbG2AwHZCH1cnH6Wxo4V7YzFoKKqJXRvLATohJ",
   "plans": {
     "QQQx": {
-      "address": "GgAmixHNgHrxx8ADNzDPHmX7J5wyCLssjzowe5n88Yo3",
+      "address": "51eGme67apeVgSXEwp6oDqnKw57truPioxpBdbuKJvts",
       "sponsor": "BbDN31Q4qK53ddNuJnvpvWfC5UFMi87HGxQmuJobUv3q",
-      "planId": "8ecac6f834e5480fcd424b0559c5c942",
-      "escrow": "3dcZohqJGhbSCzButs47Djk3LzPgq5rbSU4ipjBDb8Kn",
-      "createdSig": "3nVGf6s8GbR1HmcQTtj3JtK8rGYbQrGMyemDmxZRckLeAQEkFQU3N6J3nWXZo3qtveCuFaLDtph8r7mLLgZ1RgxK"
+      "planId": "6d55a4f19652714a12a7e8230c61d5ef",
+      "escrow": "G39iF3Kbc4a5KJQkmkqfknN8uEbV6DeuM6vTnQ991KRj",
+      "createdSig": "4WoAmqQQ1qk6Cwx3n8PeT8ZMHA92dfPLsHTfmJuaYqnWc9naC2H8FaD1QsNCyKsQU5d8iFjJPvJfeA6RkPgX7EmE"
     },
     "SPYx": {
-      "address": "2AiQPBFZSgKZoTCfo7AawpePcRvMY9hzJSEbwbavfavg",
+      "address": "Hzs5D86b2smvb3NXYo8UXg9RfeH5ZP868tRr69fuWs64",
       "sponsor": "BbDN31Q4qK53ddNuJnvpvWfC5UFMi87HGxQmuJobUv3q",
-      "planId": "5c16fe90aeb1d134a2e179341273345f",
-      "escrow": "35u9Kuysh3YwiMLcRY3AkDuVgTSk91zsDiTSBFjbkswj",
-      "createdSig": "5LVLm2c3gfJNcQHyhH4YHJAwVeyeS48WEFMVZDajwMh2ySo21egQPnXPMUiPaaa8LW9HURgHHWCqmNeGgKjzKBm"
+      "planId": "8232426d1f9453d6c615ff285691a80a",
+      "escrow": "By9fjvSQhfZMTch4JqQueCgYinx4MJbiBn3dD3kTWBC8",
+      "createdSig": "63TvPjVunHETcXiARtdHLq6fS6Whp2U8Md4u7dEp8Pzj1qUjMTeL2Y5RfBcC4vFGnMCGGQqqC3jFt4Tf2if6o6dt"
     },
     "TSLAx": {
-      "address": "28MAxtxZx96wEmq5xwiupQmYSwrqbetGGouKmv8JK6WZ",
+      "address": "6NYVBfwoqejc6MWwGHcm6hiCsqUQCixgVL2uMi6Kam79",
       "sponsor": "BbDN31Q4qK53ddNuJnvpvWfC5UFMi87HGxQmuJobUv3q",
-      "planId": "3a13f6bbaacddc999566362540869003",
-      "escrow": "583GNMF21BC1Bf5ZvfRtW6wYqFPZuZ6W5kGC2zViiH2X",
-      "createdSig": "aa1fSsbyjttSCGabdnP1n3TAxHg8TBp3D3w1mNciLLrpuMFau5YSDuMyi9Hkc9ddjqz8aoPkrTpHDoJ2jMV7y9e"
+      "planId": "ab9d4287463100a7976a645fa2ea4556",
+      "escrow": "7EVvnkgqjBpZY2sTnLX19xrCx8eqmYi6SPHDUZdnVd3K",
+      "createdSig": "K6uAnimp8CTyGP2SqCSDnDQuoLVaQh1Qd5jEJYtPkyrRckxn7N6JPbCC5Xb227MTsoZCVCBof9Tsy6XTq71xXx5"
     },
     "NVDAx": {
-      "address": "9UJe6L4ct9CC3npeS2Q84KBTBC5nxzLzS2UMvU7rdLmS",
+      "address": "C6dwYXKyXb6TmQr9wo1AHuj1jyA3wbShSNc97BhiHXs8",
       "sponsor": "BbDN31Q4qK53ddNuJnvpvWfC5UFMi87HGxQmuJobUv3q",
-      "planId": "7373749995d277fab78dfbdc7c61f5bd",
-      "escrow": "9AZQT25eTzqH5V8jvD6DimFX71sdBPqdBA78E798Dvx2",
-      "createdSig": "2edD9d1fHXyqE3JQmfaTS2GnmAYiFZoFRdLiSRELcEaC5pxYskGoUWJsz34McgCAbbG1mDZRzLRSFXuyJkcPuJPC"
+      "planId": "7bc15828bb45d948578c8cd561dc0c94",
+      "escrow": "7fryB6ZgV26zwFg7Qo7He6Rft3yS2Q6C99VCpTyZByqc",
+      "createdSig": "5ksVdiVd7VT82zUgYfKCiLC8BVsLt337SKts8a3nxkGfBvdPwQHW2SjVm7yESo3v4VkkePrqEAobFKzfQd4MAfWW"
     }
   },
   "configs": {
@@ -40,27 +40,59 @@
       "demonstration": {
         "address": "DpxeQVJF5RhG9N6WDREECJPknCc3r4XFgNaQi6AWD4fZ",
         "createdSig": "4KAc19CE2sNiyeQHnscnc4fvF2KE9F9UqBGpbM7QfzDsKn95kAtSzj5BYDuv2ZVoweMXWBF73qzbT9aUMTqtAhLA"
+      },
+      "all": {
+        "address": "DwWz9TffSWCae5AvZGHCxgseUNKyaFLEfV2ytBy7tZNP",
+        "createdSig": "46NbW9nExgApXwSMgkfNeJHPNiFjgyEqakJaKCXV3uzWhJWSHUcjEChiFpUUiy5ckeSViHafuFJKRhxTaXpvLs74"
+      },
+      "half": {
+        "address": "4SNurVoh5z7SESJU2UZVdaeWMSLvJ5GRMjv5aE5mnCJj",
+        "createdSig": "rfC4x7bKsDVwMVw9x3VcyUoyf9eQrJgVTmAC1XBKMJg6gpjniP6zjcdXNeRGfaeVuPgAMfAeAtWPzZu81Ai7wNH"
       }
     },
     "SPYx": {
       "public": {
         "address": "6k6wqUuaDrWVrFat3bioguVidvkVzgjNZUms3pbM7qEu",
         "createdSig": "2tmgWwSa1kRZ9jJ1T78EitqoHDHg4ymxQGFXAMcEvLvd34dR9RUxMM7eVKYbUx4RD8SGTBwH6suYZn1Ws8xgHUPm"
+      },
+      "all": {
+        "address": "9uTSwcZZeDktLxdE4esFfnaRE7hDKnHiQcqDYoWRpNqk",
+        "createdSig": "qxkwg3GhhqYnDWsaULteNVGW7sB9fQ2GpcsAdyZgcq5Ug6gQtDWCMjwTDVpamKZAgp2GE2SkYda3sqphkTjaqxD"
+      },
+      "half": {
+        "address": "31ARnkCnU3GCJMrjJXjTUXbM76Wogy7AHcMAhfGhru7Z",
+        "createdSig": "ejDFE4u1x5yPqbQWnDNRMhUrJhAbqdxsM9vJzWWjTRip7nhauQgbzFfsSLWwNJoDubkZp1wZioR7RoEZRP9cB9S"
       }
     },
     "TSLAx": {
       "public": {
         "address": "6NUQLujuDwGdeCwzf1EMWjmuCqdn9FGCx2gNAUK6iVQz",
         "createdSig": "34shdmH88R4kr8gF43MgFtMwNF2WKpuJw1ojdJ31x9vRAB2B51ZBnxJ1RLEEvak7L7cfwuD53zt1e6ejz6E6m1EE"
+      },
+      "all": {
+        "address": "EdyWfSyjzGs1rd6dxy8gfngZhh3aukpGjqTD5gmApxc4",
+        "createdSig": "fZxXjmfyNcpVzFdu9xDrN8wQa5qM5VBDWC8HV3xS8kghCdZ3DewFTiij9QsnHmSkwMS4FDTiHWYPhxfmrauWWwM"
+      },
+      "half": {
+        "address": "FHPQaSRT4jvg6XHSS6ZPgY2fMsV9rfG5E8HM3hPRCGgj",
+        "createdSig": "4acdkieaUrBXxoKcpx2oy4TSvJhQWWxLxabSYn373p7BpEx2WECGnbKwCwa5nGZ69S2q3xUd8Uf1XD4AhqtKJQ63"
       }
     },
     "NVDAx": {
       "public": {
         "address": "GNSNuS4boky7XVkWwaXssvRGffWXvnD2VPEksZ2Lkkj1",
         "createdSig": "4AVY1WtCgKZShzUdXPbYmfvW47xtzUJ8X5jpoMXnaLSVe6BfPFTK5EZSxX8Y84NRPmB1HH2zafcYQdd3G18cw2Qo"
+      },
+      "all": {
+        "address": "3QKJTwAnT4YGZXTaAE5yoS7Nat4MGbL8EwbHQPyic95D",
+        "createdSig": "4qE2gKHrJGbyBz6ybgJGWYjXrF9J97b16L1tWZN8ZvMv3fLNRBCdhLHo681EK7dB9PPcAqggqYxqx3buzWHsUH4A"
+      },
+      "half": {
+        "address": "CuEdPnkksC53GoUCgvinkQ7yXYEKDW6yDQoZVdJpKnyV",
+        "createdSig": "5f7n6oKvTv8r8YASibW4X6tUUTmP2YYbH42P3wkDDA1GYW27mAPpAWjXTx5PNNFQt5ec32LvxRyy4p8F3HHRv91a"
       }
     }
   },
   "launches": [],
-  "lookupTable": "7tUmTfHxNQad5QRBZjra6knrdd7BNt2xw2kbLjmudRAC"
+  "lookupTable": "69ZqfVWssAGwnVthXSeht7yqMeLjJZLvr4gQDFEpQVxe"
 }

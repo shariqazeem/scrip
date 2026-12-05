@@ -8,7 +8,7 @@ export const JUMP_PAGES: ReadonlyArray<readonly [href: string, name: string, wha
   ["/", "Save", "part of the USDC you were paid, into a stock, now"],
   ["/proof", "Proof", "how Scrip works, every number read from the chain"],
   ["/teams", "Teams", "pay people in stock, and add to what they save"],
-  ["/curve", "Launchpad", "every launch on Scrip Curve: tokens priced in a stock, whose fees match savers"],
+  ["/curve", "Launchpad", "every launch on Scrip Curve: tokens priced in a stock, whose launcher chooses who gets the fees"],
   ["/curve/launch", "Launch a token", "priced in a stock, from your own wallet, in one approval"],
   ["/app", "Your savings", "what you own, and your next step"],
   ["/app/save", "Save now", "turn some USDC into a stock, inside the app"],

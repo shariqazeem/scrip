@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageFrame } from "@/components/app/page-frame";
 import { SignOut } from "@/components/auth/connect";
-import { SavingsHead, SignInPanel } from "@/components/app/savings-home";
+import { SignInPanel } from "@/components/app/savings-home";
+import { displayPrices } from "@/components/market/prices";
+import { KIND_WORD, StockCells, TableHead, YoursHeld, heldText } from "@/components/market/stock-table";
 import { GrantBar } from "@/components/org/grant-bar";
 import { liveView } from "@/lib/book/live";
-import { dateUTC, short, unitsFromRaw } from "@/lib/format";
-import { readStockHoldings } from "@/lib/save/holdings";
+import { unitsText } from "@/components/save/types";
+import { dateUTC, short, stampUTC, unitsFromRaw, usdc } from "@/lib/format";
+import { readStockHoldings, worthOf } from "@/lib/save/holdings";
 import { savingsTotals } from "@/lib/save/totals";
 import { currentOwner } from "@/lib/session/server";
 import "@/components/org/org.css";
@@ -15,9 +18,11 @@ export const metadata: Metadata = { title: "Stocks" };
 export const dynamic = "force-dynamic";
 
 /**
- * YOUR STOCKS — every stock in this wallet that Scrip knows, whoever put it there, with what
- * it is worth today at Jupiter's price; then every grant vesting to this wallet, with its
- * schedule. Units are the token's own, the figure every receipt prints.
+ * YOUR STOCKS — every stock in this wallet that Scrip knows, whoever put it there, in the Market's
+ * own table: the tile, the name, a display price with today's move, and the dollars that are yours
+ * in the filled cell, units small. Then every grant vesting to this wallet, with its schedule.
+ * Dollars are Jupiter's display price, and said so; units are the token's own, the figure every
+ * receipt prints.
  */
 export default async function HoldingsPage() {
   const owner = await currentOwner();
@@ -31,19 +36,77 @@ export default async function HoldingsPage() {
   const [v, stocks, totals] = await Promise.all([liveView(owner, { refresh: false }), readStockHoldings(owner), savingsTotals(owner)]);
   const now = Math.floor(Date.now() / 1000);
   const vesting = v.ok ? v.value.vesting : [];
+  const rows = stocks.ok ? stocks.value : [];
+  const prices = await displayPrices(rows.map((h) => h.stock.mint));
+  const worth = worthOf(rows);
+  const everSaved = totals.savedUsdc > 0n || totals.addedUsdc > 0n;
   return (
-    <PageFrame
-      eyebrow={v.ok && v.value.handle ? `@${v.value.handle}` : "Stocks"}
-      title="Your stocks"
-      sub="In your own wallet, whoever put them there. Dollars are Jupiter's price right now, for display; stocks go down as well as up, and these tokens reinvest dividends rather than pay them."
-      actions={<SignOut />}
-    >
-      <SavingsHead holdings={stocks.ok ? stocks.value : []} totals={totals} why={stocks.ok ? null : stocks.why} />
-      {stocks.ok && stocks.value.length === 0 ? (
-        <p className="sp-register-empty">
-          No stocks in this wallet yet. <Link href="/app/save">Your first save</Link> puts one here, in an account only you control.
-        </p>
-      ) : null}
+    <PageFrame eyebrow={v.ok && v.value.handle ? `@${v.value.handle}` : undefined} title="Your stocks" actions={<SignOut />}>
+      <div className="sp-mk">
+        {!stocks.ok ? (
+          <p className="sp-mk-empty">Your wallet could not be read just now, so nothing is shown rather than a wrong number. Your stock is safe in your wallet; try again in a moment.</p>
+        ) : (
+          <>
+            <section className="sp-mk-total" aria-label="What your stocks are worth">
+              <p className="sp-label">In this wallet now</p>
+              {rows.length > 0 ? <p className="fig">{heldText(worth.usd)}</p> : <p className="fig is-quiet">No stocks</p>}
+              <p className="sp-mk-note">
+                {rows.length > 0
+                  ? `At Jupiter's display price${worth.unpriced > 0 ? `, leaving out ${worth.unpriced} it cannot price` : ""}. Stocks go down as well as up.`
+                  : everSaved
+                    ? "What was saved here has moved out of this wallet. Every save still has its receipt."
+                    : "Your first save puts one here, in an account only you control."}
+              </p>
+            </section>
+
+            {everSaved ? (
+              <dl className="sp-mk-strip">
+                <div>
+                  <dt className="sp-label">Saved with Scrip</dt>
+                  <dd>{usdc(totals.savedUsdc)}</dd>
+                </div>
+                {totals.addedUsdc > 0n ? (
+                  <div className="is-added">
+                    <dt className="sp-label">Added for you</dt>
+                    <dd>{usdc(totals.addedUsdc)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
+
+            {rows.length > 0 ? (
+              <section className="sp-mk-table" aria-label="Your stocks">
+                <TableHead />
+                <ul className="sp-mk-rows">
+                  {rows.map((h) => (
+                    <li key={h.stock.mint}>
+                      <Link href={`/app/save?stock=${h.stock.symbol}`} className="sp-mk-row" aria-label={`${h.stock.name}. Save more`}>
+                        <StockCells
+                          mint={h.stock.mint}
+                          name={h.stock.name}
+                          sub={`${h.stock.symbol} · ${KIND_WORD[h.stock.issuer.key] ?? h.stock.issuer.short}`}
+                          priceUsd={prices.byMint[h.stock.mint]?.usd ?? h.usdPrice}
+                          change24hPct={prices.byMint[h.stock.mint]?.change24hPct ?? null}
+                          eager
+                        />
+                        <YoursHeld usd={h.usdValue} units={unitsText(h.raw, h.stock.decimals)} symbol={h.stock.symbol} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            <p className="sp-mk-note">
+              {rows.length > 0 ? `Prices from Jupiter${prices.at !== null ? `, read ${stampUTC(prices.at)}` : ""}, for display only. ` : ""}
+              These are tracker certificates and notes from their issuers, not shares; they reinvest dividends rather than pay them.{" "}
+              <Link href="/app/save" className="sp-mk-link">
+                See the Market
+              </Link>
+            </p>
+          </>
+        )}
+      </div>
       <div className="sp-org">
         <section className="sp-org-section">
           <p className="sp-section-label">

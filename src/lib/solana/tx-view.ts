@@ -49,7 +49,7 @@ export type TxView = {
 };
 
 type RawIx = { programId: string; accounts?: string[]; data?: string; parsed?: unknown };
-type RawTx = {
+export type RawTx = {
   slot: number;
   blockTime?: number | null;
   meta: {
@@ -143,6 +143,38 @@ const REFUSED = /too many requests|rate limit|429/i;
 
 type Got = { sig: string; error?: string; view: TxView | null };
 
+type Answer = { result?: unknown; error?: { message: string } };
+
+/**
+ * WHICH ANSWER IS WHOSE. JSON-RPC lets a server answer a batch in any order, and Solana's public
+ * endpoint does: on 5 December 2026 four of seven answers to one batch of `getTransaction` came back
+ * out of place, so a launch's history was read with each transaction filed under another's
+ * signature. An answer is matched by the signatures the transaction carries, never by its position.
+ *
+ * An error cannot say which request it answers. While a batch carries one, every entry no answer
+ * matched is the error's: asked again when every error was a refusal and there is another round,
+ * reported otherwise. With no error, an unmatched entry is one the RPC does not know (null).
+ */
+export function matchAnswers(
+  slice: readonly string[],
+  answers: readonly Answer[],
+): { found: Map<string, RawTx>; unknown: string[]; error: string | null; refusedOnly: boolean } {
+  const wanted = new Set(slice);
+  const found = new Map<string, RawTx>();
+  let error: string | null = null;
+  let refusedOnly = true;
+  for (const a of answers) {
+    if (a.error) {
+      error ??= a.error.message;
+      if (!REFUSED.test(a.error.message)) refusedOnly = false;
+      continue;
+    }
+    const tx = (a.result ?? null) as RawTx | null;
+    for (const s of tx?.transaction?.signatures ?? []) if (wanted.has(s) && !found.has(s)) found.set(s, tx!);
+  }
+  return { found, unknown: slice.filter((s) => !found.has(s)), error, refusedOnly: error !== null && refusedOnly };
+}
+
 async function readMany(conn: Connection, sigs: readonly string[], patient: boolean): Promise<Got[]> {
   const out = new Map<string, Got>();
   let pending: string[] = [];
@@ -158,17 +190,17 @@ async function readMany(conn: Connection, sigs: readonly string[], patient: bool
     for (let i = 0; i < pending.length; i += CHUNK) {
       const slice = pending.slice(i, i + CHUNK);
       const got = await (conn as unknown as BatchRpc)._rpcBatchRequest(slice.map((s) => ({ methodName: "getTransaction", args: [s, CONFIG] })));
-      got.forEach((r, j) => {
-        const sig = slice[j]!;
-        const error = r.error?.message;
-        if (error && !lastRound && REFUSED.test(error)) {
-          again.push(sig);
-          return;
-        }
-        const view = error ? null : viewOf(sig, (r.result ?? null) as RawTx | null);
+      const { found, unknown, error, refusedOnly } = matchAnswers(slice, got);
+      for (const [sig, tx] of found) {
+        const view = viewOf(sig, tx);
         if (view) remember(view);
-        out.set(sig, { sig, error, view });
-      });
+        out.set(sig, { sig, view });
+      }
+      for (const sig of unknown) {
+        if (error === null) out.set(sig, { sig, view: null });
+        else if (refusedOnly && !lastRound) again.push(sig);
+        else out.set(sig, { sig, error, view: null });
+      }
     }
     pending = again;
   }

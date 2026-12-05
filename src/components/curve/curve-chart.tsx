@@ -5,17 +5,39 @@ const H = 300;
 const PAD = { l: 18, r: 18, t: 34, b: 30 };
 
 const hhmm = (unix: number) => new Date(unix * 1000).toISOString().slice(11, 16);
+/** A trade's mark: the slice's own shape, leaning 1 across for every 5 up, `r` from its centre. */
+const cutDot = (cx: number, cy: number, r: number) => {
+  const d = r * 2 * 0.2;
+  const f = (v: number) => v.toFixed(1);
+  return `${f(cx - r + d / 2)},${f(cy - r)} ${f(cx + r + d / 2)},${f(cy - r)} ${f(cx + r - d / 2)},${f(cy + r)} ${f(cx - r - d / 2)},${f(cy + r)}`;
+};
 const amount = (v: number) => (v > 0 && v < 0.01 ? v.toFixed(4) : v.toFixed(2));
 
 /**
  * THE CURVE, AS A CHART — drawn on the server from the chain: the whole price path a launch's config
- * fixes, the part already filled in the accent, every real trade as a dot where it left the curve,
+ * fixes, the part already filled in plum, every real trade as a cut mark where it left the curve,
  * and where the curve is now. No axis of prices: the shape is the point, and a number for a
- * speculative token's price is the one thing Scrip never prints. The market's own chart, from
- * GeckoTerminal, is one link away once GeckoTerminal lists the pool, which it does after the first
- * trade; until then the head says so instead of linking to a page that is not there.
+ * speculative token's price is the one thing Scrip never prints. The market's own chart is one
+ * link away, on Meteora's exchange, which has a page for every launch from the moment it exists.
+ * The link keeps scrip.work as its referrer, so Meteora can see where its visitors came from.
  */
-export function CurveChart({ shape, stockName, symbol, migrated, liveChart }: { shape: CurveShape; stockName: string; symbol: string; migrated: boolean; liveChart: string | null }) {
+export function CurveChart({
+  shape,
+  stockName,
+  symbol,
+  migrated,
+  exchange,
+  market = null,
+}: {
+  shape: CurveShape;
+  stockName: string;
+  symbol: string;
+  migrated: boolean;
+  /** The launch's page on Meteora's exchange: null off mainnet. */
+  exchange: string | null;
+  /** The market on Solscan, linked where Meteora's exchange has no page: off mainnet. */
+  market?: string | null;
+}) {
   const { points, now, marks, threshold } = shape;
   const prices = points.map((p) => p.price);
   const lo = Math.min(...prices);
@@ -32,14 +54,16 @@ export function CurveChart({ shape, stockName, symbol, migrated, liveChart }: { 
   return (
     <figure className="sp-cv-chart">
       <figcaption className="head">
-        <span className="t">The curve</span>
-        {liveChart ? (
-          <a className="live" href={liveChart} target="_blank" rel="noreferrer">
-            Live chart on GeckoTerminal
+        <span className="sp-label">The curve</span>
+        {exchange ? (
+          <a className="live" href={exchange} target="_blank" rel="noopener">
+            {migrated || marks.length > 0 ? "Live chart on Meteora" : "Its page on Meteora"}
           </a>
-        ) : (
-          <span className="soon">{marks.length === 0 ? "On GeckoTerminal after its first trade" : "Not on GeckoTerminal yet"}</span>
-        )}
+        ) : market ? (
+          <a className="live" href={market} target="_blank" rel="noreferrer">
+            The market on Solscan
+          </a>
+        ) : null}
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         <title>{label}</title>
@@ -62,7 +86,7 @@ export function CurveChart({ shape, stockName, symbol, migrated, liveChart }: { 
           const ly = edge === "middle" ? y(m.price) + (i % 2 === 0 ? -12 : 20) : y(m.price) + 18;
           return (
             <g key={m.sig} className={`mark ${m.side}`}>
-              <circle cx={cx} cy={y(m.price)} r={5} />
+              <polygon points={cutDot(cx, y(m.price), 6)} />
               {marks.length <= 12 ? (
                 <text className="mark-label" x={lx} y={ly} textAnchor={edge}>
                   {m.side === "sell" ? "sell " : ""}
@@ -72,7 +96,7 @@ export function CurveChart({ shape, stockName, symbol, migrated, liveChart }: { 
             </g>
           );
         })}
-        <circle className="now" cx={x(now.quote)} cy={y(now.price)} r={7} />
+        <polygon className="now" points={cutDot(x(now.quote), y(now.price), 8)} />
       </svg>
       <div className="axis-labels" aria-hidden>
         <span>0</span>
@@ -82,8 +106,8 @@ export function CurveChart({ shape, stockName, symbol, migrated, liveChart }: { 
       </div>
       <p className="note">
         {migrated
-          ? `Each dot is a real trade on the curve, at its time in UTC. Full at ${amount(threshold)} ${stockName}, it graduated to a Meteora DAMM v2 pool, where it trades now${liveChart ? ": its market chart is on GeckoTerminal" : ""}.`
-          : `Price rises as ${stockName} flows in. Each dot is a real trade, at its time in UTC, placed where it left the curve; the large dot is now. At ${amount(threshold)} ${stockName} it graduates to a Meteora DAMM v2 pool.`}
+          ? `Each mark is a real trade on the curve, at its time in UTC. Full at ${amount(threshold)} ${stockName}, it graduated to a Meteora DAMM v2 pool, where it trades now${exchange ? ": its market chart is on Meteora's exchange" : ""}.`
+          : `The path is fixed by its configuration. Each mark is a real trade, at its time in UTC, placed where it left the curve; the plum mark is now. At ${amount(threshold)} ${stockName} it graduates to a Meteora DAMM v2 pool. No price is shown: Scrip makes no claim about it.`}
       </p>
     </figure>
   );

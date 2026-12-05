@@ -21,7 +21,7 @@ const flag = (name: string) => {
 async function main() {
   const { ComputeBudgetProgram, Connection, Keypair, PublicKey, TransactionMessage, VersionedTransaction } = await import("@solana/web3.js");
   type Ix = import("@solana/web3.js").TransactionInstruction;
-  const { CURVE_STOCKS, DBC_PROGRAM_ID, curveQuote, scripCurveConfig, tokenBadge } = await import("@/lib/curve/preset");
+  const { CURVE_STOCKS, DBC_PROGRAM_ID, LAUNCH_KINDS, curveQuote, scripCurveConfig, tokenBadge } = await import("@/lib/curve/preset");
   const { DEPLOYED } = await import("@/lib/curve/deployed");
   const { curveClient } = await import("@/lib/curve/claims");
   const { memoIx } = await import("@/lib/intake/instructions");
@@ -41,7 +41,8 @@ async function main() {
 
   for (const stock of CURVE_STOCKS) {
     const quoteMint = new PublicKey(curveQuote(stock).mint);
-    for (const kind of stock === "QQQx" ? (["public", "demonstration"] as const) : (["public"] as const)) {
+    // The fee choice's two configs in every stock (6 December 2026), then the first preset's.
+    for (const kind of [...LAUNCH_KINDS, ...(stock === "QQQx" ? (["public", "demonstration"] as const) : (["public"] as const))]) {
       const tx = await curveClient(conn).partner.createConfig({
         config: Keypair.generate().publicKey,
         feeClaimer: new PublicKey(DEPLOYED.feeClaimer!),

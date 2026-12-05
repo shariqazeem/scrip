@@ -1,0 +1,45 @@
+/* The three facts of a save: Paid in · Slice · Later. Outlined in plum, the slice on the cut. */
+.sp-strip3 {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.7fr);
+  margin: 0;
+  border: var(--rule) solid var(--plum);
+  background: var(--white);
+}
+.sp-strip3.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sp-strip3 > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--s-3) var(--s-3) var(--s-2);
+}
+.sp-strip3 > div + div {
+  border-left: var(--rule) solid var(--plum);
+}
+.sp-strip3 > .is-slice {
+  background: var(--cut);
+}
+.sp-strip3 .sp-label {
+  color: var(--plum);
+}
+.sp-strip3 dd {
+  margin: 0;
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.75rem);
+  line-height: 1;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  color: var(--plum);
+  white-space: nowrap;
+}
+.sp-strip3 dd.note {
+  font-size: var(--t-small);
+  line-height: 1.3;
+  font-weight: 500;
+  font-stretch: var(--stretch-text);
+  letter-spacing: 0;
+  white-space: normal;
+}

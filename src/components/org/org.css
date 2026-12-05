@@ -1,12 +1,13 @@
 @import "../app/live.css";
 
 /**
- * org.css — the organisation side: pay one, runs, grants, people. Paper, ruled rows, the
- * stub for receipts; a grant's schedule as a ruled timeline. No cards.
+ * org.css — pay in stock, in The Slice: each person a slab (what they are paid) with its slice,
+ * the stock part beside it on a square tile, the reason on the right. Hard corners, plum rules,
+ * Archivo; the wide face for every figure. Every value is a token.
  */
 .sp-org {
   --line: var(--border);
-  --line-strong: var(--border-strong);
+  --line-strong: var(--plum);
   display: grid;
   gap: var(--s-7);
 }
@@ -15,70 +16,261 @@
   gap: var(--s-3);
 }
 .sp-org-h1 {
-  font-size: var(--fs-h1);
-  line-height: var(--lh-h1);
-  letter-spacing: var(--tracking-h1);
-  font-weight: 600;
+  font: var(--weight-figure) var(--t-title) / 1.08 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
   margin: 0;
-  max-width: 22ch;
+  max-width: 20ch;
+  text-wrap: balance;
 }
 .sp-org-lede {
   margin: 0;
   font-size: var(--fs-body);
-  line-height: 1.55;
-  color: var(--ink-muted);
-  max-width: 60ch;
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 52ch;
 }
 .sp-org-lede a,
 .sp-org a.sp-inline {
-  color: var(--accent);
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-org-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-5);
+  align-items: center;
+  padding-top: var(--s-2);
+}
+.sp-org-actions .sp-cutbtn {
+  width: auto;
+  min-width: 200px;
+}
+.sp-org-actions .sp-cutbtn.is-quiet {
+  margin-top: 0;
+  padding-top: 0;
 }
 .sp-org-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--s-5) var(--s-6);
-  border-top: 1px solid var(--line-strong);
+  border-top: var(--rule) solid var(--plum);
   padding-top: var(--s-4);
 }
 .sp-org-section {
-  border-top: 1px solid var(--line-strong);
+  border-top: var(--rule) solid var(--plum);
   padding-top: var(--s-4);
   display: grid;
   gap: var(--s-4);
 }
+.sp-org-section > .sp-section-label,
+.sp-org .sp-section-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin: 0;
+  font: 700 var(--t-label) / 1 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--plum-soft);
+}
+.sp-org .sp-section-label a {
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* the stock's square tile: its logo, or the first letter when none can be had */
+.sp-tile {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: var(--mist);
+  color: var(--plum);
+  font: var(--weight-figure) 15px / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  overflow: hidden;
+}
+.sp-tile .sp-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* a person, paid: handle and reason on one line, the slab, the stock part beside it */
+.sp-payline {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4) 0;
+  border-bottom: var(--rule) solid var(--line);
+  color: inherit;
+}
+a.sp-payline:hover .who {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-payline-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  font-size: var(--fs-small);
+}
+.sp-payline .who {
+  font: var(--weight-figure) var(--t-row) / 1.2 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  overflow-wrap: anywhere;
+}
+.sp-payline .why {
+  color: var(--plum-soft);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.sp-payline-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: end;
+}
+.sp-payline .sp-cut {
+  --h: 52px;
+  max-width: 340px;
+  min-width: 0;
+}
+.sp-payline .sp-cut-slab {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 calc(var(--h) * var(--lean) + 8px) 0 14px;
+}
+.sp-payline .sp-cut-slab .k {
+  font: 700 10px / 1 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.sp-payline .sp-cut-slab .v {
+  font: var(--weight-figure) 22px / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  white-space: nowrap;
+}
+.sp-payline .sp-cut-slice {
+  width: 44px;
+  --n: 1;
+}
+.sp-stockpart {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  text-align: right;
+}
+.sp-stockpart .t {
+  display: grid;
+  gap: 2px;
+  justify-items: end;
+}
+.sp-stockpart .t b {
+  font: var(--weight-figure) var(--t-row) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  white-space: nowrap;
+}
+.sp-stockpart .t span {
+  font-size: var(--fs-caption);
+  color: var(--plum-soft);
+}
+.sp-payline .when {
+  font-size: var(--fs-caption);
+  color: var(--plum-soft);
+  white-space: nowrap;
+}
+.sp-payline .sp-grantbar {
+  grid-column: 1 / -1;
+}
+.sp-paytotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  padding: var(--s-4) 0 0;
+}
+.sp-paytotal .sp-label {
+  margin-right: var(--s-3);
+}
+.sp-paytotal .big {
+  font: var(--weight-figure) var(--t-title) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-paytotal .of {
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+.sp-org-foot {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--plum-soft);
+}
 .sp-org-rows {
   display: grid;
 }
+@media (max-width: 480px) {
+  .sp-payline-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+  .sp-stockpart,
+  .sp-stockpart .t {
+    text-align: left;
+    justify-items: start;
+  }
+  .sp-stockpart {
+    flex-direction: row;
+  }
+  .sp-payline .sp-cut {
+    --h: 48px;
+  }
+}
+
+/* quiet one-line rows: people, runs */
 .sp-org-row {
   display: grid;
   grid-template-columns: minmax(120px, 0.7fr) minmax(0, 2fr) minmax(90px, auto);
   gap: var(--s-2) var(--s-4);
   align-items: baseline;
   padding: var(--s-3) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--rule) solid var(--line);
   color: inherit;
   font-size: var(--fs-small);
 }
 .sp-org-row:hover .who {
-  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sp-org-row .who {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  letter-spacing: var(--tracking-mono);
-  font-weight: 600;
+  font: var(--weight-figure) var(--t-row) / 1.2 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  overflow-wrap: anywhere;
 }
 .sp-org-row .what {
-  color: var(--ink);
+  color: var(--plum);
   overflow-wrap: anywhere;
 }
 .sp-org-row .what .why {
-  color: var(--ink-muted);
+  color: var(--plum-soft);
 }
 .sp-org-row .when {
-  font-family: var(--font-mono);
   font-size: var(--fs-caption);
-  color: var(--ink-faint);
+  color: var(--plum-soft);
   text-align: right;
   white-space: nowrap;
 }
@@ -98,16 +290,14 @@
 .sp-grantbar {
   display: grid;
   gap: var(--s-2);
-  font-family: var(--font-mono);
   font-size: var(--fs-caption);
-  letter-spacing: var(--tracking-mono);
+  font-weight: 600;
 }
 .sp-grantbar .track {
   position: relative;
   height: 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface);
+  border: var(--rule) solid var(--plum);
+  background: var(--white);
   overflow: hidden;
 }
 .sp-grantbar.is-compact .track {
@@ -118,7 +308,7 @@
   left: 0;
   top: 0;
   bottom: 0;
-  background: var(--accent);
+  background: var(--cut);
   transition: width var(--dur-4) var(--ease-out);
 }
 .sp-grantbar .cliff {
@@ -191,17 +381,16 @@
   width: 100%;
   min-height: 160px;
   padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  font-family: var(--font-mono);
+  border: var(--rule) solid var(--plum);
+  background: var(--white);
+  font-family: var(--font-sans);
   font-size: var(--fs-mono);
   line-height: 1.6;
   color: var(--ink);
   resize: vertical;
 }
 .sp-textarea:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--plum);
   outline-offset: 1px;
 }
 .sp-run-table {
@@ -247,15 +436,14 @@
 }
 .sp-progress .bar {
   height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: var(--mist);
+  border: var(--rule) solid var(--plum);
   overflow: hidden;
 }
 .sp-progress .bar span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--cut);
   transition: width var(--dur-2) var(--ease-out);
 }
 
@@ -266,9 +454,8 @@
 .sp-claim {
   margin-top: var(--s-4);
   padding: var(--s-4) var(--s-5);
-  border: 1px solid var(--ok-border, var(--border));
-  border-radius: var(--r-md, 10px);
-  background: var(--ok-soft, var(--surface));
+  border: var(--rule) solid var(--plum);
+  background: var(--blush);
 }
 .sp-claim-head {
   display: flex;
@@ -277,7 +464,7 @@
   margin: 0 0 var(--s-2);
   font-size: var(--fs-body);
   font-weight: 500;
-  color: var(--ok);
+  color: var(--plum);
 }
 .sp-claim-p,
 .sp-claim-fine {
@@ -297,9 +484,8 @@
   gap: var(--s-3);
   margin: var(--s-3) 0 0;
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm, 6px);
-  background: var(--surface);
+  border: var(--rule) solid var(--plum);
+  background: var(--white);
 }
 .sp-claim-link code {
   flex: 1 1 auto;
@@ -330,4 +516,42 @@
   .sp-org-row.is-invite {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.sp-orgfact {
+  display: grid;
+  gap: var(--s-2);
+  align-content: start;
+}
+.sp-orgfact p {
+  margin: 0;
+}
+.sp-orgfact .v {
+  font-size: var(--t-title);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.sp-orgfact .note {
+  font-size: var(--fs-caption);
+  color: var(--plum-soft);
+}
+
+.sp-quote-stock {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+}
+.sp-quote-stock span {
+  display: grid;
+  gap: 2px;
+}
+.sp-quote-stock b {
+  font: var(--weight-figure) var(--t-row) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-quote-stock small {
+  font-size: var(--fs-caption);
+  color: var(--plum-soft);
 }

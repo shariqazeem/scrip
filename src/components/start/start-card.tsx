@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, Loader2, ShieldCheck, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { WalletAccount } from "@wallet-standard/base";
 import type { StartCardProps, StartStock } from "@/lib/start/card";
 import { type FirstPayment, firstPayment } from "@/lib/start/first";
@@ -15,8 +15,12 @@ import { CopyText } from "@/components/app/copy-text";
 import { AskForMatch } from "@/components/receipt/share";
 import { RequestToJoin } from "@/components/plan/request-to-join";
 import { StockLogo } from "@/components/stock/stock-logo";
-import { Stub } from "@/components/stub/stub";
+import { CutButton, CutLink } from "@/components/brand/cut-button";
+import { ScripMark } from "@/components/brand/scrip-mark";
+import { Slab } from "@/components/brand/slab";
+import { describeSeconds } from "@/lib/receipt/figures";
 import { short, stampUTC } from "@/lib/format";
+import { MAINNET_PAUSED, PAUSED_START } from "@/lib/paused";
 import {
   isPhone,
   rememberWallet,
@@ -27,23 +31,25 @@ import {
 } from "@/components/save/wallets";
 import { dayMonth, dollars, solInMoney, unitsText } from "@/components/save/types";
 import "@/components/save/save.css";
+import { Strip } from "./strip";
 import "./start.css";
 
 /**
- * START SAVING — ONE SENTENCE, ONE BUTTON. "Save 10% of every payment, into the Nasdaq 100."
+ * THE START OPENS ON A PAYMENT (the flagship identity, 1 December 2026). The payment is a slab;
+ * "Save how much of every payment?" moves the cut on it; "$25 goes into" names the stock as a
+ * Market row; one mark-shaped button says what happens.
  *
- * Until 9 October this was a tall form (three rates, four stocks, a first save by hand with its
- * own amounts, and a trust paragraph), and what it made first was a plain swap, so a new saver
- * never saw the one thing Scrip does. Now the card asks the sentence, and once the wallet is
- * known it shows that wallet's own last payment going through the rule: "$10.10, paid 9 Oct →
- * 10%, $1.01 → Nasdaq 100". One approval turns saving on with that payment counted as arriving
- * (`lib/start/build.ts`), and the card then watches the chain until the first automatic save's
- * receipt prints in front of the saver, seconds later, or says plainly why it waits.
+ * Before a wallet is known the payment is a worked example, stamped EXAMPLE. Once it is known the
+ * slab is that wallet's own last payment (`lib/start/first.ts`), and one approval turns saving on
+ * with that payment counted as arriving (`lib/start/build.ts`); the card then watches the chain
+ * until the first automatic save lands in front of the saver, seconds later, or says plainly what
+ * it is waiting for and since when.
  *
  * The wallet is asked twice at most: to connect (and sign in, in the same prompt where the wallet
  * can), then to approve. What a person must know before approving is on the card above the
- * button: the slice and the stock, what Scrip can move, who issues the stock, what starting sets
- * aside. Nothing here is a number the chain, the wallet's history or Jupiter did not give.
+ * button: the slice and the stock, who issues it, what Scrip can move; what starting sets aside
+ * is behind "How it works". Nothing here is a number the chain, the wallet's history or Jupiter
+ * did not give, except the example, which says so.
  */
 const RATES = [500, 1000, 2000] as const;
 /** How long the card watches for the first save before handing over to the savings page. */
@@ -51,6 +57,8 @@ const WATCH_MS = 10 * 60_000;
 const POLL_MS = 3_000;
 /** How long the card waits for a wallet's payment history before using the USDC it holds. */
 const PAYMENTS_WAIT_MS = 8_000;
+/** The worked example a card opens on before a wallet is known. Stamped EXAMPLE wherever it shows. */
+const EXAMPLE_USD = 250;
 
 type Phase = "idle" | "connecting" | "building" | "signing" | "confirming" | "done" | "failed";
 type Invite = {
@@ -92,7 +100,12 @@ export function StartCard({
   cluster,
   openPlan,
   compact = false,
-}: StartCardProps & { compact?: boolean }) {
+  moves,
+}: StartCardProps & {
+  compact?: boolean;
+  /** Each stock's move over 24 hours on Jupiter, in percent, by mint: display only. */
+  moves?: Readonly<Record<string, number>>;
+}) {
   const wallets = useWallets();
   const [rateBps, setRateBps] = useState(1000);
   const [rateTouched, setRateTouched] = useState(false);
@@ -141,7 +154,7 @@ export function StartCard({
 
   const toastPhase: FormPhase =
     phase === "connecting" || phase === "idle" ? "idle" : phase === "done" ? "done" : phase;
-  useTxToast(toastPhase, `Start saving ${pct}%`, { detail: why ?? undefined });
+  useTxToast(toastPhase, `Save ${pct}% of every payment`, { detail: why ?? undefined });
 
   // ── the wallet, read once it is known ─────────────────────────────────────────────────
   const readWallet = useCallback(async (address: string): Promise<WalletView | null> => {
@@ -402,75 +415,102 @@ export function StartCard({
       />
     );
 
+  // ── the payment the card opens on ────────────────────────────────────────────────────
+  // The wallet's own last payment once it is known. Until then, and for a wallet with nothing to
+  // start from, a worked example: stamped EXAMPLE wherever its figures show.
+  const reading = Boolean(connected) && !pay;
+  const own = connected ? first : null;
+  const paidUsd = own ? Number(own.basisUsdc) / 1e6 : EXAMPLE_USD;
+  const sliceUsd = own ? Number(own.sliceUsdc) / 1e6 : (EXAMPLE_USD * rateBps) / 10_000;
+  const units = stock.perUnitUsd ? sliceUsd / stock.perUnitUsd : null;
+  const headLabel = reading
+    ? "Reading this wallet’s last payment"
+    : own?.payment
+      ? `Your last payment · ${dayMonth(own.payment.at)}`
+      : own
+        ? "The USDC in your wallet"
+        : connected
+          ? "Your next payment"
+          : "A payment";
+  const slabLabel = own?.payment ? "Landed in your wallet" : own ? "In your wallet" : "Lands in your wallet";
+  const slabAmount = `${own && !own.payment ? "" : "+"}${money2(paidUsd)}`;
+
   return (
     <div className={`sp-go${compact ? " is-compact" : ""}`} id="start">
-      <div className="sp-go-line" role="group" aria-label="What to save">
-        <span className="sp-go-part">
-          <span className="sp-go-word">Save</span>
-          <div className="sp-go-rates" role="radiogroup" aria-label="How much of every payment">
-            {RATES.map((bps) => (
-              <button
-                key={bps}
-                type="button"
-                role="radio"
-                aria-checked={rateBps === bps}
-                className={`sp-go-rate${rateBps === bps ? " is-selected" : ""}`}
-                onClick={() => {
-                  setRateBps(bps);
-                  setRateTouched(true);
-                }}
-              >
-                {bps / 100}%
-              </button>
-            ))}
-          </div>
-          <span className="sp-go-word">of every payment,</span>
-        </span>
-        <span className="sp-go-part">
-          <span className="sp-go-word">into</span>
-          <StockPicker stocks={stocks} mint={mint} onPick={setMint} />
-        </span>
+      <p className="sp-go-head">
+        <span className="sp-label">{headLabel}</span>
+        {own || reading ? null : <span className="sp-stamp">Example</span>}
+        {reading ? null : <span className="sp-go-sr">{slabAmount}</span>}
+      </p>
+      {/* The slab is the payment; the cut moves with the rate, and the slice slides up each time. */}
+      <div className={`sp-go-slab${reading ? " is-reading" : ""}`} aria-hidden>
+        <Slab
+          key={`${rateBps}-${own?.payment?.sig ?? (own ? "held" : "example")}`}
+          record={{ id: own?.payment?.sig ?? "start", paidUsd, rate: rateBps / 10_000 }}
+          label={slabLabel}
+          amount={slabAmount}
+          width={400}
+          height={128}
+          text={!reading}
+        />
       </div>
 
-      {connected && !pay && !shortOfSol ? (
-        <div className="sp-go-first is-next">
-          <p className="sp-go-first-title">Reading this wallet&rsquo;s last payment…</p>
-        </div>
-      ) : connected && pay && !shortOfSol ? (
-        <FirstPanel
-          first={first}
-          couldFirst={couldFirst}
-          rateBps={rateBps}
-          stock={stock}
-          skip={() => setSkipFirst(true)}
-          unskip={() => setSkipFirst(false)}
-          skipped={skipFirst}
-        />
-      ) : !connected ? (
-        <p className="sp-go-how">
-          {stock.ready === false ? (
-            // Said before anyone approves: a promise of seconds over a price days old is the one
-            // sentence that would make Scrip read as broken. The cause is not guessed; the chain
-            // only proves the price is old.
-            <>
-              Every payment that lands in your wallet will save {pct}% of itself as {stock.name},
-              by itself. Right now saves wait: Scrip saves only at a price Pyth has verified on
-              Solana, and the newest for {stock.name} is {stock.waited} old. Until a fresh one
-              arrives, your USDC stays in your wallet.
-            </>
-          ) : stock.ready === true ? (
-            <>
-              Every payment that lands in your wallet saves {pct}% of itself as {stock.name},
-              seconds after it lands. Connect your wallet to watch it happen with your last
-              payment.
-            </>
-          ) : (
-            <>
-              Every payment that lands in your wallet saves {pct}% of itself as {stock.name}, by
-              itself, at a price Pyth verifies. Connect your wallet to see it with your last
-              payment.
-            </>
-          )}
+      <p className="sp-go-ask" id="sp-go-ask">
+        Save how much of every payment?
+      </p>
+      <div className="sp-go-rates" role="radiogroup" aria-labelledby="sp-go-ask">
+        {RATES.map((bps) => (
+          <button
+            key={bps}
+            type="button"
+            role="radio"
+            aria-checked={rateBps === bps}
+            className={`sp-go-rate${rateBps === bps ? " is-selected" : ""}`}
+            onClick={() => {
+              setRateBps(bps);
+              setRateTouched(true);
+            }}
+          >
+            {bps / 100}%
+          </button>
+        ))}
+      </div>
+
+      <p className="sp-go-into">
+        <span className="amt">{reading ? "…" : dollars(sliceUsd)}</span>
+        <span className="w">goes into</span>
+      </p>
+      <StockPicker stocks={stocks} mint={mint} onPick={setMint} moves={moves} />
+      <p className="sp-go-issuer">
+        {units && !reading ? `About ${approxUnits(units)} ${stock.name} at Jupiter’s display price. ` : ""}
+        {stock.issuerLine}
+      </p>
+
+      {stock.ready === false ? (
+        // Said before anyone approves: a promise of seconds over a price days old is the one
+        // sentence that would make Scrip read as broken. The cause is not guessed; the chain
+        // only proves the price is old.
+        <p className="sp-go-wait">
+          Saves into {stock.name} are waiting for a verified price: the newest on Solana is{" "}
+          {stock.waited} old. Until a fresh one arrives, your USDC stays in your wallet.
+        </p>
+      ) : null}
+      {own?.capped && own.payment ? (
+        <p className="sp-go-note">
+          That payment was {dollars(Number(own.payment.usdc) / 1e6)}; a first save takes at most
+          $50, so the first one counts {dollars(paidUsd)} of it.
+        </p>
+      ) : null}
+      {connected && pay && !own ? (
+        <p className="sp-go-note">
+          {skipFirst
+            ? "Your first save will be your next payment."
+            : "This wallet holds too little USDC to start from, so your first save will be your next payment."}{" "}
+          {skipFirst && couldFirst ? (
+            <button type="button" className="sp-go-textbtn" onClick={() => setSkipFirst(false)}>
+              Start with my last payment instead
+            </button>
+          ) : null}
         </p>
       ) : null}
 
@@ -490,7 +530,9 @@ export function StartCard({
         </p>
       ) : null}
 
-      {shortOfSol && connected && view ? (
+      {MAINNET_PAUSED ? (
+        <p className="sp-start-paused">{PAUSED_START}</p>
+      ) : shortOfSol && connected && view ? (
         <NeedSol
           address={connected.account.address}
           have={BigInt(view.lamports)}
@@ -499,12 +541,10 @@ export function StartCard({
         />
       ) : (
         <>
-          <button
-            type="button"
-            className="sp-save-go"
-            disabled={busy}
-            onClick={() => void go()}
-          >
+          <p className="sp-go-trust">
+            Scrip can move at most $200, only into stock. Stop any time.
+          </p>
+          <CutButton disabled={busy} onClick={() => void go()}>
             {phase === "connecting"
               ? "Connect in your wallet…"
               : phase === "building"
@@ -517,38 +557,52 @@ export function StartCard({
                     ? "Starting on Solana…"
                     : phase === "failed"
                       ? "Try again"
-                      : `Start saving ${pct}%`}
-          </button>
+                      : connected
+                        ? `Save ${pct}% of every payment`
+                        : "Connect a wallet to start"}
+          </CutButton>
           {why ? <p className="sp-start-why">{why}</p> : null}
           {connected?.wallet.name === "Phantom" && !why ? (
             // Said before the wallet says it, so it reads as expected rather than as an alarm.
             <p className="sp-go-heads">
               Phantom may show a red warning that this site asks to move funds in the future.
-              That is the $200 limit below, only into {stock.name}, while Phantom reviews
+              That is the $200 limit above, only into {stock.name}, while Phantom reviews
               scrip.work; you can take it back any time.
             </p>
           ) : null}
-          <p className="sp-save-trust">
-            <ShieldCheck size={16} strokeWidth={2} aria-hidden />
-            <span>
-              Your wallet, never ours. Scrip can move at most $200 of your USDC, only into{" "}
-              {stock.name}, and you can stop any time.
-            </span>
+          <p className="sp-go-under">
+            {connected
+              ? "One approval in your wallet."
+              : "It opens on your own last payment."}{" "}
+            Not offered to US persons; starting confirms you are not one.
           </p>
-          <p className="sp-go-fine">
-            {stock.issuerLine} Starting sets aside about {costText(view, solUsd)} of SOL: a
-            small deposit for your savings record, and prepaid fees for your next automatic
-            saves (each uses about 0.003 SOL). Whatever is unused comes back when you stop, in
-            Settings. Starting confirms you are not a US person.
+          <details className="sp-go-more">
+            <summary>How it works</summary>
+            <p>
+              {own
+                ? stock.ready === true
+                  ? `Seconds after you approve, Scrip saves ${dollars(sliceUsd)} of this the way it will save every payment after: by itself, at a price Pyth verifies, onto a receipt you can open.`
+                  : `After you approve, Scrip saves ${dollars(sliceUsd)} of this the way it will save every payment after: by itself, at a price Pyth verifies, onto a receipt you can open.`
+                : `Every payment that lands in your wallet saves ${pct}% of itself as ${stock.name}, by itself, at a price Pyth verifies, onto a receipt you can open. Your wallet, never ours.`}
+            </p>
+            <p>
+              Starting sets aside about {costText(view, solUsd)} of SOL: a small deposit for your
+              savings record, and prepaid fees for your next automatic saves (each uses about
+              0.003 SOL). Whatever is unused comes back when you stop, in Settings.
+            </p>
+            {own ? (
+              <p>
+                <button type="button" className="sp-go-textbtn" onClick={() => setSkipFirst(true)}>
+                  Start with my next payment instead
+                </button>
+              </p>
+            ) : null}
             {connected ? (
-              <>
-                {" "}
-                Connected as <span className="mono">
-                  {short(connected.account.address)}
-                </span>.{" "}
+              <p>
+                Connected as <span className="mono">{short(connected.account.address)}</span>.{" "}
                 <button
                   type="button"
-                  className="sp-save-textbtn"
+                  className="sp-go-textbtn"
                   onClick={() => {
                     rememberWallet(null);
                     rememberSaving(null);
@@ -561,9 +615,9 @@ export function StartCard({
                 >
                   Use another wallet
                 </button>
-              </>
+              </p>
             ) : null}
-          </p>
+          </details>
         </>
       )}
 
@@ -593,16 +647,28 @@ export function StartCard({
   );
 }
 
-// ── the stock ───────────────────────────────────────────────────────────────────────────
+// ── the stock: a Market row that opens the list ─────────────────────────────────────────
+
+function Move({ pct }: { pct: number | null }) {
+  if (pct === null) return null;
+  const down = pct < 0;
+  return (
+    <span className={down ? "sp-down" : "sp-up"}>
+      {down ? "▼" : "▲"} {Math.abs(pct).toFixed(2)}%
+    </span>
+  );
+}
 
 function StockPicker({
   stocks,
   mint,
   onPick,
+  moves,
 }: {
   stocks: readonly StartStock[];
   mint: string;
   onPick: (mint: string) => void;
+  moves?: Readonly<Record<string, number>>;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -638,11 +704,21 @@ function StockPicker({
         className="sp-go-pick"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={`Into ${stock.name}. Change the stock`}
         onClick={() => setOpen((o) => !o)}
       >
-        <StockLogo mint={stock.mint} size={30} eager />
-        <span>{stock.name}</span>
-        <ChevronDown size={16} strokeWidth={2} aria-hidden />
+        <StockLogo mint={stock.mint} size={44} eager />
+        <span className="txt">
+          <span className="name">{stock.name}</span>
+          <span
+            className="px"
+            title="Jupiter's display price and its move over 24 hours. A save settles against a verified price."
+          >
+            {stock.perUnitUsd ? money2(stock.perUnitUsd) : stock.ticker}{" "}
+            <Move pct={moves?.[stock.mint] ?? null} />
+          </span>
+        </span>
+        <span className="chg">Change</span>
       </button>
       {open ? (
         <div className="sp-go-menu" role="listbox" aria-label="Into which stock">
@@ -665,12 +741,13 @@ function StockPicker({
                 </span>
                 <span className={`note${s.ready === false ? " is-waiting" : ""}`}>
                   {s.ready === false
-                    ? `Waits for a price, the newest is ${s.waited} old`
+                    ? `Waiting for a verified price, the newest is ${s.waited} old`
                     : mixed && s.ready
                       ? `Saves now. ${s.issuerLine.split(".")[0]}`
                       : s.issuerLine.split(".")[0]}
                 </span>
               </span>
+              {s.perUnitUsd ? <span className="px">{money2(s.perUnitUsd)}</span> : null}
             </button>
           ))}
         </div>
@@ -679,93 +756,9 @@ function StockPicker({
   );
 }
 
-// ── the first payment ───────────────────────────────────────────────────────────────────
-
-function FirstPanel({
-  first,
-  couldFirst,
-  rateBps,
-  stock,
-  skip,
-  unskip,
-  skipped,
-}: {
-  first: FirstPayment | null;
-  couldFirst: boolean;
-  rateBps: number;
-  stock: StartStock;
-  skip: () => void;
-  unskip: () => void;
-  skipped: boolean;
-}) {
-  const pct = rateBps / 100;
-  if (!first) {
-    return (
-      <div className="sp-go-first is-next">
-        <p className="sp-go-first-title">Your first save: your next payment</p>
-        <p className="sp-go-first-say">
-          {stock.ready === false
-            ? `When USDC next lands in this wallet, ${pct}% of it becomes ${stock.name} by itself, once Pyth has a fresh verified price for it on Solana (the newest is ${stock.waited} old). Until then the USDC stays in your wallet.`
-            : stock.ready === true
-              ? `When USDC next lands in this wallet, ${pct}% of it becomes ${stock.name} by itself, seconds later. Start, then send any USDC to this wallet to watch it happen.`
-              : `When USDC next lands in this wallet, ${pct}% of it becomes ${stock.name} by itself, at a price Pyth verifies. Start, then send any USDC to this wallet to see it.`}
-        </p>
-        {skipped && couldFirst ? (
-          <button type="button" className="sp-save-textbtn" onClick={unskip}>
-            Start with my last payment instead
-          </button>
-        ) : null}
-      </div>
-    );
-  }
-  const slice = Number(first.sliceUsdc) / 1e6;
-  const units = stock.perUnitUsd ? slice / stock.perUnitUsd : null;
-  return (
-    <div className="sp-go-first">
-      <p className="sp-go-first-title">
-        {first.payment
-          ? "Your first save, from your last payment"
-          : "Your first save, from the USDC you hold"}
-      </p>
-      <div className="sp-go-flow">
-        <div className="sp-go-cell">
-          <span className="v">{dollars(Number(first.basisUsdc) / 1e6)}</span>
-          <span className="k">
-            {first.payment ? `paid ${dayMonth(first.payment.at)}` : "in your wallet"}
-          </span>
-        </div>
-        <ArrowRight className="sp-go-arrow" size={18} strokeWidth={2} aria-hidden />
-        <div className="sp-go-cell">
-          <span className="v">{dollars(slice)}</span>
-          <span className="k">{pct}%, saved by itself</span>
-        </div>
-        <ArrowRight className="sp-go-arrow" size={18} strokeWidth={2} aria-hidden />
-        <div className="sp-go-cell is-stock">
-          <span className="v">{units ? `≈ ${approxUnits(units)}` : stock.ticker}</span>
-          <span className="k is-named">
-            <StockLogo mint={stock.mint} size={18} />
-            {stock.name}
-          </span>
-        </div>
-      </div>
-      {first.capped && first.payment ? (
-        <p className="sp-go-first-say">
-          That payment was {dollars(Number(first.payment.usdc) / 1e6)}; a first save takes at
-          most $50, so the rule counts {dollars(Number(first.basisUsdc) / 1e6)} of it.
-        </p>
-      ) : null}
-      <p className="sp-go-first-say">
-        {stock.ready === false
-          ? `Saves wait right now: Scrip saves only at a price Pyth has verified on Solana, and the newest for ${stock.name} is ${stock.waited} old. This slice saves itself when a fresh one arrives; until then it stays in your wallet as USDC.`
-          : stock.ready === true
-            ? "Seconds after you approve, Scrip saves it the way it will save every payment after: by itself, at a price Pyth verifies, onto a receipt you can open."
-            : "After you approve, Scrip saves it the way it will save every payment after: by itself, at a price Pyth verifies, onto a receipt you can open."}
-      </p>
-      <button type="button" className="sp-save-textbtn" onClick={skip}>
-        Start with my next payment instead
-      </button>
-    </div>
-  );
+/** Dollars to the cent, always: a price or a payment on a slab. */
+function money2(usd: number): string {
+  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /**
@@ -880,9 +873,9 @@ function AlreadySaving({ saving }: { saving: NonNullable<WalletView["saving"]> }
   return (
     <div className="sp-start sp-start-done">
       <p className="sp-start-done-title">
-        <Check size={20} strokeWidth={2} aria-hidden />
+        {saving.enabled ? <ScripMark size={26} rate={saving.rateBps / 10_000} /> : null}
         {saving.enabled
-          ? `You save ${saving.rateBps / 100}% of every payment`
+          ? `Saving ${saving.rateBps / 100}% of every payment`
           : "Saving every payment is stopped"}
       </p>
       <p className="sp-start-done-sub">
@@ -891,9 +884,7 @@ function AlreadySaving({ saving }: { saving: NonNullable<WalletView["saving"]> }
           : "Turn it back on whenever you like."}
       </p>
       <div className="sp-start-done-actions">
-        <Link href="/app" className="sp-save-go">
-          Open your savings
-        </Link>
+        <CutLink href="/app">Open your savings</CutLink>
         <Link href={saving.enabled ? "/app/save" : "/app/rule"} className="sp-start-secondary">
           {saving.enabled ? "Save more now" : "Turn it back on"}
         </Link>
@@ -980,21 +971,28 @@ function Started({
   openPlan: StartCardProps["openPlan"];
 }) {
   const { watch, elapsed, over } = useWatch(done.owner, true);
+  const [t0] = useState(() => Math.floor(Date.now() / 1000));
   // Scrip's own Plan, for somebody who did not just join one and is not its sponsor.
   const offer =
     openPlan && done.joined.length === 0 && done.owner !== openPlan.sponsor ? openPlan : null;
   const pct = done.rateBps / 100;
+  const rate = done.rateBps / 10_000;
   const name = done.stock.name;
   const f = watch?.first ?? null;
   const decimals = watch?.asset?.decimals ?? done.stock.decimals;
   const waitingSlice = watch ? BigInt(watch.sliceNext || "0") : 0n;
   const expected = done.first ? BigInt(done.first.sliceUsdc) : waitingSlice;
+  const basisUsd = done.first
+    ? Number(done.first.basisUsdc) / 1e6
+    : Number(watch?.unswept ?? "0") / 1e6;
+  // The fact and its time: since saving was turned on, or since this card began to watch.
+  const since = clock(done.first && watch?.enabledUnix ? watch.enabledUnix : t0);
 
   return (
     <div className={`sp-start sp-start-done${compact ? " is-compact" : ""}`} role="status">
       <p className="sp-start-done-title">
-        <Check size={20} strokeWidth={2} aria-hidden />
-        You save {pct}% of every payment
+        <ScripMark size={26} rate={rate} />
+        Saving {pct}% of every payment
       </p>
       <p className="sp-start-done-sub">
         Into {name}, by itself, as payments land.{" "}
@@ -1004,106 +1002,96 @@ function Started({
       </p>
 
       {f ? (
-        <div className="sp-watch-stub">
-          <Stub
-            href={`/receipt/${f.sig}`}
-            compact
-            printing
-            kicker="Saved automatically"
-            landed={
-              <>
-                <strong>{dollars(Number(f.basisUsdc) / 1e6)}</strong>{" "}
-                {done.first ? "at the start" : "landed"}
-              </>
-            }
-            became={`${pct}% became`}
-            units={unitsText(f.amountRaw, decimals)}
-            symbol={name}
-            when={stampUTC(f.settledUnix)}
-            sections={[
-              {
-                rows: [
-                  {
-                    k: "Became stock",
-                    v: `${f.seconds} s after ${done.first ? "you started" : "it landed"}, by itself`,
-                  },
-                ],
-              },
-              ...(f.match
-                ? [
-                    {
-                      rows: [
-                        {
-                          k: `Added by ${f.match.by}`,
-                          v: `${dollars(Number(f.match.usdc) / 1e6)} → ${unitsText(f.match.amountRaw, decimals)} ${name}`,
-                          tone: "ok" as const,
-                        },
-                      ],
-                    },
-                  ]
-                : []),
-            ]}
+        <div className="sp-watch-got">
+          <Link href={`/receipt/${f.sig}`} className="sp-watch-fig">
+            <StockLogo mint={done.stock.mint} size={56} eager />
+            <span className="txt">
+              <span className="amt">{dollars(Number(f.paidUsdc) / 1e6)}</span>
+              <span className="of">of {name}</span>
+              <span className="u">
+                {unitsText(f.amountRaw, decimals)} {name} · {stampUTC(f.settledUnix)}
+              </span>
+            </span>
+          </Link>
+          {/* The success is the object: the slice slides up the cut and locks. */}
+          <div className="sp-go-slab" aria-hidden>
+            <Slab
+              key={f.sig}
+              record={{
+                id: f.sig,
+                paidUsd: Number(f.basisUsdc) / 1e6,
+                rate,
+                added: f.match ? { usd: Number(f.match.usdc) / 1e6, by: f.match.by } : null,
+              }}
+              width={400}
+              height={112}
+            />
+          </div>
+          <Strip
+            paid={dollars(Number(f.basisUsdc) / 1e6)}
+            slice={`${pct}%`}
+            later={describeSeconds(f.seconds)}
+            laterNote={done.first ? "after saving was turned on" : "after the payment landed"}
           />
+          {f.match ? (
+            <p className="sp-watch-added">
+              + {dollars(Number(f.match.usdc) / 1e6)} Added by {f.match.by}
+              <span className="u">
+                {unitsText(f.match.amountRaw, decimals)} {name}
+              </span>
+            </p>
+          ) : null}
           <p className="sp-start-next">
-            <strong>That is what every payment does now.</strong> Nobody has to do anything:
-            when USDC lands in this wallet, {pct}% of it becomes {name} like this, with its own
-            receipt.
+            <strong>That is what every payment does now.</strong> When USDC lands in this
+            wallet, {pct}% of it becomes {name} like this, with its own receipt.{" "}
+            <Link href={`/receipt/${f.sig}`}>Open the receipt</Link>
           </p>
         </div>
-      ) : (
-        <ol className="sp-watch" aria-live="polite">
-          <li className="sp-watch-step is-done">
-            <span className="dot" aria-hidden />
-            <span>
-              Saving is on: {pct}% of every payment, into {name}.
-            </span>
-          </li>
-          {done.first || waitingSlice > 0n ? (
-            <>
-              <li className="sp-watch-step is-done">
-                <span className="dot" aria-hidden />
-                <span>
-                  {done.first
-                    ? `${dollars(Number(done.first.basisUsdc) / 1e6)} counted as your first payment.`
-                    : `A payment landed: ${dollars(Number(watch?.unswept ?? "0") / 1e6)}.`}
-                </span>
-              </li>
-              <li className={`sp-watch-step ${watch?.waitingForPrice ? "is-wait" : "is-now"}`}>
-                {watch?.waitingForPrice ? (
-                  <span className="dot" aria-hidden />
-                ) : (
-                  <Loader2 className="spin" size={16} strokeWidth={2} aria-hidden />
-                )}
-                <span>
-                  {watch?.waitingForPrice
-                    ? `${dollars(Number(expected) / 1e6)} waits for a price. Its market is closed right now, and Scrip never guesses one; it saves itself when a fresh verified price returns, and the money stays in your wallet until then.`
-                    : over
-                      ? `Saving ${dollars(Number(expected) / 1e6)} into ${name} is taking longer than usual. Your savings page shows it the moment it prints.`
-                      : `Saving ${dollars(Number(expected) / 1e6)} into ${name}, by itself… ${elapsed} s`}
-                </span>
-              </li>
-            </>
-          ) : (
-            <li className="sp-watch-step is-now">
-              <Loader2 className="spin" size={16} strokeWidth={2} aria-hidden />
-              <span>
-                Waiting for your next payment. Send any USDC to this wallet, from anywhere, and
-                watch it save itself here.
-              </span>
-            </li>
-          )}
-        </ol>
-      )}
-
-      {!f && !done.first && waitingSlice === 0n ? (
-        <div className="sp-watch-addr">
-          <QrClient text={`solana:${done.owner}`} size={104} label="This wallet's address" />
-          <div>
-            <p className="mono">{done.owner}</p>
-            <CopyText text={done.owner} label="Copy the address" />
+      ) : done.first || waitingSlice > 0n ? (
+        <div className="sp-watch" aria-live="polite">
+          <div className="sp-go-slab" aria-hidden>
+            <Slab
+              record={{ id: done.sig, paidUsd: basisUsd > 0 ? basisUsd : 1, rate, waiting: true }}
+              label={done.first ? "Counted as your first payment" : "Landed in your wallet"}
+              width={400}
+              height={112}
+              text={basisUsd > 0}
+            />
           </div>
+          {watch?.waitingForPrice ? (
+            <p className="sp-watch-line is-wait">
+              {dollars(Number(expected) / 1e6)} waiting for a verified price since {since}. It
+              stays in your wallet as USDC until then.
+            </p>
+          ) : over ? (
+            <p className="sp-watch-line is-wait">
+              {dollars(Number(expected) / 1e6)} into {name} has been waiting since {since},
+              longer than usual. Your savings page shows it the moment it lands.
+            </p>
+          ) : (
+            <p className="sp-watch-line">
+              <span>
+                Saving {dollars(Number(expected) / 1e6)} into {name}, by itself
+              </span>
+              <span className="secs">{elapsed} s</span>
+            </p>
+          )}
         </div>
-      ) : null}
+      ) : (
+        <>
+          <p className="sp-watch-line">
+            Waiting for your next payment. Send any USDC to this wallet, from anywhere, and
+            watch it save itself here.
+          </p>
+          <div className="sp-watch-addr">
+            <QrClient text={`solana:${done.owner}`} size={104} label="This wallet's address" />
+            <div>
+              <p className="mono">{done.owner}</p>
+              <CopyText text={done.owner} label="Copy the address" />
+            </div>
+          </div>
+        </>
+      )}
 
       {done.joined.map((j) => (
         <p key={j.plan} className="sp-start-match">
@@ -1121,13 +1109,7 @@ function Started({
       ) : null}
       <div className="sp-start-done-actions">
         {/* A full load, so the page reads the new session and the new record for certain. */}
-        <button
-          type="button"
-          className="sp-save-go"
-          onClick={() => window.location.assign("/app")}
-        >
-          Open your savings
-        </button>
+        <CutButton onClick={() => window.location.assign("/app")}>Open your savings</CutButton>
         {done.joined.length === 0 ? (
           <AskForMatch
             from={short(done.owner)}
@@ -1138,6 +1120,11 @@ function Started({
       </div>
     </div>
   );
+}
+
+/** The reader's own clock, to the minute: "10:15". */
+function clock(unix: number): string {
+  return new Date(unix * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function WalletList({

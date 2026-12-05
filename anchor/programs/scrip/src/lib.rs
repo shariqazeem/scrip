@@ -38,10 +38,10 @@ pub mod state;
 pub use errors::ScripError;
 pub use state::*;
 
-use pyth::{parse_price_update, PYTH_RECEIVER};
+use pyth::{is_pyth_receiver, parse_price_update};
 use rule::*;
 
-declare_id!("Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj");
+declare_id!("Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN");
 
 /// The keeper's reward per sweep, paid from the owner's float. Fixed, so the keeper's only
 /// discretion is the route, bounded by the owner's tolerance.
@@ -1224,7 +1224,7 @@ fn token_amount(account: &AccountInfo, mint: &Pubkey, owner: &Pubkey) -> Result<
 /// Never a reason to fail: the payer's protection is their own quote.
 fn optional_stamp(acct: Option<&UncheckedAccount>, book: &Book) -> PriceStamp {
     let Some(a) = acct else { return PriceStamp::default() };
-    if a.owner != &PYTH_RECEIVER {
+    if !is_pyth_receiver(a.owner) {
         return PriceStamp::default();
     }
     let Ok(data) = a.try_borrow_data() else { return PriceStamp::default() };
@@ -1511,8 +1511,8 @@ pub struct FinishSweep<'info> {
         associated_token::token_program = asset_token_program,
     )]
     pub owner_asset: Box<InterfaceAccount<'info, TokenAccount>>,
-    /// CHECK: a Pyth PriceUpdateV2 owned by the receiver program; parsed in the handler.
-    #[account(owner = PYTH_RECEIVER)]
+    /// CHECK: a Pyth PriceUpdateV2 owned by either of Pyth's receiver programs; parsed in the handler.
+    #[account(constraint = is_pyth_receiver(price_update.owner) @ ScripError::PriceInvalid)]
     pub price_update: UncheckedAccount<'info>,
     #[account(
         init,
@@ -1982,8 +1982,8 @@ pub struct MatchReceipt<'info> {
     pub owner: UncheckedAccount<'info>,
     /// The sweep receipt being matched. `Account` checks it is this program's Receipt.
     pub receipt: Box<Account<'info, Receipt>>,
-    /// CHECK: a Pyth PriceUpdateV2 owned by the receiver program; parsed in the handler.
-    #[account(owner = PYTH_RECEIVER)]
+    /// CHECK: a Pyth PriceUpdateV2 owned by either of Pyth's receiver programs; parsed in the handler.
+    #[account(constraint = is_pyth_receiver(price_update.owner) @ ScripError::PriceInvalid)]
     pub price_update: UncheckedAccount<'info>,
     #[account(address = plan.asset)]
     pub asset_mint: Box<InterfaceAccount<'info, Mint>>,

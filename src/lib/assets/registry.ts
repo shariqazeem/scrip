@@ -125,13 +125,13 @@ const XSTOCK_DISCLOSURE =
 const READ_AT = "2026-09-15";
 
 /**
- * The default asset for a new rule, a pay link and a grant. The Nasdaq 100, not the S&P 500,
- * since 7 October 2026: Pyth stopped pushing US equity prices to Solana around 28 September,
- * so an automatic save settles only where a keeper can post a verified price itself, and the
- * key Scrip's keepers hold is entitled to the Nasdaq 100 and not to the S&P 500. A default
- * that can only wait is not a default. One line each here and in the catalogue to go back.
+ * The default asset for a new rule, a pay link and a grant: the S&P 500 again since 1 December
+ * 2026, when the program began reading Pyth's second receiver, where the S&P 500's token feed is
+ * written most regularly of all (about 30 fully verified updates a weekday). From 7 October to
+ * then it was the Nasdaq 100, the one stock a keeper's trial key could price. A default that can
+ * only wait is not a default. One line each here and in the catalogue to change it.
  */
-export const DEFAULT_ASSET_SYMBOL = "QQQx";
+export const DEFAULT_ASSET_SYMBOL = "SPYx";
 /** The pay-in asset. The rule watches the owner's USDC associated token account. */
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const USDC_DECIMALS = 6;
@@ -240,7 +240,7 @@ export const ASSETS: readonly Asset[] = [
     // 17 Oct 2026: Pyth's shard 0 again keeps the 24/7 token feed (Crypto.<X>/USD) fresh to the
     // minute for SPYx, QQQx, NVDAx, GOOGLx, TSLAx, METAx, AAPLx and AMZNx, weekends included; each
     // of those now pins its rawAccount, so a save settles at any hour without a posted price.
-    rawAccount: "jf8MarLKgBte4f3NWufbNpGRCuBfJLhuZPuFigvSQR2",
+    rawAccount: "27Tv3HxU34AKxZ8MgfFAA1gCbWa96msMG5BvSWAHkBfj",
     adjustedAccount: "CRDaGwcVnKdRNRtx6fjHtvrBgKM5U55AhbqBWhtPMDA",
     liquidityUsd: 3_694_117,
     volume24hUsd: 27_428_640,
@@ -253,7 +253,7 @@ export const ASSETS: readonly Asset[] = [
     underlying: "QQQ",
     kind: "index",
     feedRawId: "178a6f73a5aede9d0d682e86b0047c9f333ed0efe5c6537ca937565219c4054d",
-    feedAdjustedId: "9695e2b96ea7b3859da9ed25b7a46a920a776e2fdae19a7bcfdf2b219230452d", rawAccount: "BRZ4SSorCG3DQ1KLgTPu7TYmQWsxa8ghqz2BAfDzs6a3", adjustedAccount: "TWtoAxPvaXy46uy3Vr4UwFxmWdgyMjpZAJSFxV4RGbF",
+    feedAdjustedId: "9695e2b96ea7b3859da9ed25b7a46a920a776e2fdae19a7bcfdf2b219230452d", rawAccount: "BMcyd2UQqakGbWnNRAC67TLAFhV64dzLVeEyRHKyzmUi", adjustedAccount: "TWtoAxPvaXy46uy3Vr4UwFxmWdgyMjpZAJSFxV4RGbF",
     liquidityUsd: 1_683_353,
     volume24hUsd: 3_350_780,
     holders: 38_351,
@@ -295,13 +295,13 @@ export const ASSETS: readonly Asset[] = [
     singleName: false,
   },
   xstock({ symbol: "CRCLx", unpriced: true, name: "Circle xStock", mint: "XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1", underlying: "CRCL", kind: "equity", feedRawId: "c13184461c0c80d98ffcd89be627c2220b94a96c7c67f0c4b16bc12fd3b17758", feedAdjustedId: "92b8527aabe59ea2b12230f7b532769b133ffb118dfbd48ff676f14b273f1365", liquidityUsd: 2_287_325, volume24hUsd: 11_240_474, holders: 17_888 }),
-  xstock({ symbol: "NVDAx", name: "NVIDIA xStock", mint: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", underlying: "NVDA", kind: "equity", feedRawId: "4244d07890e4610f46bbde67de8f43a4bf8b569eebe904f136b469f148503b7f", feedAdjustedId: "b1073854ed24cbc755dc527418f52b7d271f6cc967bbf8d8129112b18860a593", rawAccount: "6TPsjFigUaMFanRCsxQ4WbmG215xhRBXsb5y5Cn5L6eE", adjustedAccount: "5VETJ8h3p4JrESYrzhjTDAWPEjDjfcnduqe9CjxgqBNd", liquidityUsd: 1_720_476, volume24hUsd: 7_227_402, holders: 92_835 }),
+  xstock({ symbol: "NVDAx", name: "NVIDIA xStock", mint: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", underlying: "NVDA", kind: "equity", feedRawId: "4244d07890e4610f46bbde67de8f43a4bf8b569eebe904f136b469f148503b7f", feedAdjustedId: "b1073854ed24cbc755dc527418f52b7d271f6cc967bbf8d8129112b18860a593", rawAccount: "VSgf6jkwrcs9jbLuR57iN1Gk2c68vT9stZe8G6GGix2", adjustedAccount: "5VETJ8h3p4JrESYrzhjTDAWPEjDjfcnduqe9CjxgqBNd", liquidityUsd: 1_720_476, volume24hUsd: 7_227_402, holders: 92_835 }),
   xstock({ symbol: "MSFTx", unpriced: true, name: "Microsoft xStock", mint: "XspzcW1PRtgf6Wj92HCiZdjzKCyFekVD8P5Ueh3dRMX", underlying: "MSFT", kind: "equity", feedRawId: "bb723a70af731ab56b9a650eb7e8ac22b7bc07ea77f8670bd1fa9a37bf6df3f5", feedAdjustedId: "d0ca23c1cc005e004ccf1db5bf76aeb6a49218f43dac3d4b275e92de12ded4d1", adjustedAccount: "EKhrgXYwqsjgxF71Gxznui1zdoeqgxJzzPzfefEmm5un", liquidityUsd: 546_166, volume24hUsd: 5_342_990, holders: 23_263 }),
-  xstock({ symbol: "GOOGLx", name: "Alphabet xStock", mint: "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN", underlying: "GOOGL", kind: "equity", feedRawId: "b911b0329028cd0283e4259c33809d62942bd2716a58084e5f31d64c00b5424e", feedAdjustedId: "5a48c03e9b9cb337801073ed9d166817473697efff0d138874e0f6a33d6d5aa6", rawAccount: "HeLrriTGigH3g9qgzZTpkWWkYe1yXKgE6nA7YdBjsvva", adjustedAccount: "7aUtbtC3o3GVwRWvaDp5fxKjBq53QL3UrVmDzDgeNo8M", liquidityUsd: 439_774, volume24hUsd: 3_108_429, holders: 27_224 }),
-  xstock({ symbol: "TSLAx", name: "Tesla xStock", mint: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", underlying: "TSLA", kind: "equity", feedRawId: "47a156470288850a440df3a6ce85a55917b813a19bb5b31128a33a986566a362", feedAdjustedId: "16dad506d7db8da01c87581c87ca897a012a153557d4d578c3b9c9e1bc0632f1", rawAccount: "GpoWLTd6GoisYxYgHz7mTcZvgnfJu4SN7T6PxWjgUTFY", adjustedAccount: "FQB8c4zB8Emrp9W8bmyk6GanCLq4aRytHYPDAnaEpq9z", liquidityUsd: 1_201_927, volume24hUsd: 2_538_373, holders: 39_342 }),
-  xstock({ symbol: "METAx", name: "Meta xStock", mint: "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu", underlying: "META", kind: "equity", feedRawId: "bf3e5871be3f80ab7a4d1f1fd039145179fb58569e159aee1ccd472868ea5900", feedAdjustedId: "78a3e3b8e676a8f73c439f5d749737034b139bbbe899ba5775216fba596607fe", rawAccount: "HmqkFx31Jk1STgqVfxYAz6pKtwgn9mXZdNZfWnu6sqWS", adjustedAccount: "6NJCSCAWy1yB1jEGhPbsMTrT4WH13o8BGD5wgPbBtdY9", liquidityUsd: 250_116, volume24hUsd: 2_442_076, holders: 11_505 }),
-  xstock({ symbol: "AAPLx", name: "Apple xStock", mint: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp", underlying: "AAPL", kind: "equity", feedRawId: "978e6cc68a119ce066aa830017318563a9ed04ec3a0a6439010fc11296a58675", feedAdjustedId: "49f6b65cb1de6b10eaf75e7c03ca029c306d0357e91b5311b175084a5ad55688", rawAccount: "Gs4DVtiGSJ9LJvXaQFjYp6vhLNK2QsH4qWox2ck1kuMp", adjustedAccount: "D9uk39pqZMcnmtPP9WeC8cREUpKZmyXLga9mSQ79SphW", liquidityUsd: 716_894, volume24hUsd: 2_415_935, holders: 33_315 }),
-  xstock({ symbol: "AMZNx", name: "Amazon xStock", mint: "Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg", underlying: "AMZN", kind: "equity", feedRawId: "7148fbe6e493ff2580305c92a8d7f8628c9943b11b9b253aebc24863fec290e8", feedAdjustedId: "b5d0e0fa58a1f8b81498ae670ce93c872d14434b72c364885d4fa1b257cbb07a", rawAccount: "HVWLZ3JEY6nV1zKtAmdsNsUm99SrYs4b5MGVCJkeAZ66", adjustedAccount: "4eT5d4SJ7GjD8HMpMysSNoPV7RBVTBGzoSEkynmPLMPS", liquidityUsd: 239_578, volume24hUsd: 1_843_559, holders: 14_958 }),
+  xstock({ symbol: "GOOGLx", name: "Alphabet xStock", mint: "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN", underlying: "GOOGL", kind: "equity", feedRawId: "b911b0329028cd0283e4259c33809d62942bd2716a58084e5f31d64c00b5424e", feedAdjustedId: "5a48c03e9b9cb337801073ed9d166817473697efff0d138874e0f6a33d6d5aa6", rawAccount: "h4iDswBaZ6dXUaHG5XUX1NDoVBReakBP4ByZWeURGpg", adjustedAccount: "7aUtbtC3o3GVwRWvaDp5fxKjBq53QL3UrVmDzDgeNo8M", liquidityUsd: 439_774, volume24hUsd: 3_108_429, holders: 27_224 }),
+  xstock({ symbol: "TSLAx", name: "Tesla xStock", mint: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", underlying: "TSLA", kind: "equity", feedRawId: "47a156470288850a440df3a6ce85a55917b813a19bb5b31128a33a986566a362", feedAdjustedId: "16dad506d7db8da01c87581c87ca897a012a153557d4d578c3b9c9e1bc0632f1", rawAccount: "G8EJV1bqPydBCFZJ2neo1hsrwp2Hwt2ZqJTLG2gotcP2", adjustedAccount: "FQB8c4zB8Emrp9W8bmyk6GanCLq4aRytHYPDAnaEpq9z", liquidityUsd: 1_201_927, volume24hUsd: 2_538_373, holders: 39_342 }),
+  xstock({ symbol: "METAx", name: "Meta xStock", mint: "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu", underlying: "META", kind: "equity", feedRawId: "bf3e5871be3f80ab7a4d1f1fd039145179fb58569e159aee1ccd472868ea5900", feedAdjustedId: "78a3e3b8e676a8f73c439f5d749737034b139bbbe899ba5775216fba596607fe", rawAccount: "DNJjaeaQcNmTCyQBhYm39UqHMdggvDbJ2Qpk8C8yzKQP", adjustedAccount: "6NJCSCAWy1yB1jEGhPbsMTrT4WH13o8BGD5wgPbBtdY9", liquidityUsd: 250_116, volume24hUsd: 2_442_076, holders: 11_505 }),
+  xstock({ symbol: "AAPLx", name: "Apple xStock", mint: "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp", underlying: "AAPL", kind: "equity", feedRawId: "978e6cc68a119ce066aa830017318563a9ed04ec3a0a6439010fc11296a58675", feedAdjustedId: "49f6b65cb1de6b10eaf75e7c03ca029c306d0357e91b5311b175084a5ad55688", rawAccount: "B6c2xp8MVqPMstapch9UUZWryXJXJwFBhuxivfBvA6P2", adjustedAccount: "D9uk39pqZMcnmtPP9WeC8cREUpKZmyXLga9mSQ79SphW", liquidityUsd: 716_894, volume24hUsd: 2_415_935, holders: 33_315 }),
+  xstock({ symbol: "AMZNx", name: "Amazon xStock", mint: "Xs3eBt7uRfJX8QUs4suhyU8p2M6DoUDrJyWBa8LLZsg", underlying: "AMZN", kind: "equity", feedRawId: "7148fbe6e493ff2580305c92a8d7f8628c9943b11b9b253aebc24863fec290e8", feedAdjustedId: "b5d0e0fa58a1f8b81498ae670ce93c872d14434b72c364885d4fa1b257cbb07a", rawAccount: "37ZQf35L4b81hTQKfasJXCrQqpihUBwognJnaX5DikEm", adjustedAccount: "4eT5d4SJ7GjD8HMpMysSNoPV7RBVTBGzoSEkynmPLMPS", liquidityUsd: 239_578, volume24hUsd: 1_843_559, holders: 14_958 }),
   xstock({ symbol: "MSTRx", unpriced: true, name: "MicroStrategy xStock", mint: "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ", underlying: "MSTR", kind: "equity", feedRawId: "53f95ba4e23ed15ea56083e2ee9a5eec48055d6f59033d4bb95f1ca2a2349c28", feedAdjustedId: "e1e80251e5f5184f2195008382538e847fafc36f751896889dd3d1b1f6111f09", adjustedAccount: "KDQSrjsiur6YxyuY4veB7Gd13MKhwNoMZTQWvx1c93S", liquidityUsd: 788_456, volume24hUsd: 1_806_333, holders: 13_304 }),
   xstock({ symbol: "COINx", unpriced: true, name: "Coinbase xStock", mint: "Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu", underlying: "COIN", kind: "equity", feedRawId: "641435d5dffb5311140b480517c79986d8488d5cf08a11eec53b83ad02cab33f", feedAdjustedId: "fee33f2a978bf32dd6b662b65ba8083c6773b494f8401194ec1870c640860245", liquidityUsd: 582_730, volume24hUsd: 1_730_224, holders: 8_220 }),
   xstock({ symbol: "HOODx", unpriced: true, name: "Robinhood xStock", mint: "XsvNBAYkrDRNhA7wPHQfX3ZUXZyZLdnCQDfHZ56bzpg", underlying: "HOOD", kind: "equity", feedRawId: "dd49a9ac6df5cbfa9d8fc6371f7ae927a74d5c6763c1c01b4220d70314c647f9", feedAdjustedId: "306736a4035846ba15a3496eed57225b64cc19230a50d14f3ed20fd7219b7849", liquidityUsd: 504_056, volume24hUsd: 1_407_471, holders: 12_893 }),
@@ -350,6 +350,15 @@ export function assetByFeedId(feedId: string): { asset: Asset; basis: "raw" | "a
 
 /** Pyth's receiver program. The same id on mainnet and devnet. */
 export const PYTH_RECEIVER = "rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ";
+/**
+ * Pyth's second Solana stack ("Core Compatible"): the same fully verified PriceUpdateV2. Since
+ * 1 Dec 2026 the eight stocks above pin their token feed's shard-0 account here
+ * (`PDA([0u16 LE, feed id], pyt2F414…)`), because Pyth stopped pushing them under the first
+ * receiver on 17 Oct while other people's updaters still write them here, fully verified. The
+ * program accepts either receiver (`is_pyth_receiver` in `pyth.rs`); a test reads both lists.
+ */
+export const PYTH_RECEIVER_COMPAT = "rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp";
+export const PYTH_RECEIVERS = [PYTH_RECEIVER, PYTH_RECEIVER_COMPAT] as const;
 
 /**
  * THE DEVNET STAND-INS. The devnet build of the program prices any mint by these two feeds,

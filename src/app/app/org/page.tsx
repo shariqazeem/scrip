@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageFrame } from "@/components/app/page-frame";
 import { ConnectWallet, SignOut } from "@/components/auth/connect";
+import { CutLink } from "@/components/brand/cut-button";
 import { OpenOrg } from "@/components/org/open-org";
+import { PayLine } from "@/components/org/pay-line";
+import { nameOf } from "@/lib/save/names";
 import { dateUTC, short, since, unitsFromRaw, usdc } from "@/lib/format";
 import { orgView } from "@/lib/org/view";
 import { currentOwner } from "@/lib/session/server";
@@ -39,21 +42,23 @@ export default async function OrgHome() {
     <PageFrame eyebrow={o.handle ? `@${o.handle}${o.kind === "org" ? ", an organisation" : ""}` : "Pay in stock"} title="" actions={<SignOut />}>
       <div className="sp-org">
         <header className="sp-org-head">
-          <h1 className="sp-org-h1">{o.payments > 0 ? `Paying in stock since ${dateUTC(o.since ?? now)}.` : "Pay one person, or a whole team, in ownership."}</h1>
-          <p className="sp-org-lede">A slice or all of each payment becomes stock in their own wallet, with a receipt that carries the reason. A grant vests it on a schedule. Every payment gives someone a savings record.</p>
-          <div className="sp-live-actions">
-            <Link href="/app/org/pay" className="sp-action is-primary">
+          <h1 className="sp-org-h1">Pay in stock</h1>
+          <p className="sp-org-lede">
+            Pay your people. Part of it arrives as stock they own.{o.payments > 0 ? ` Paying in stock since ${dateUTC(o.since ?? now)}.` : ""}
+          </p>
+          <div className="sp-org-actions">
+            <CutLink href="/app/org/pay" inline>
               Pay one
-            </Link>
-            <Link href="/app/org/runs" className="sp-action">
+            </CutLink>
+            <CutLink href="/app/org/runs" inline quiet>
               Pay many, in a run
-            </Link>
-            <Link href="/app/org/grants" className="sp-action">
+            </CutLink>
+            <CutLink href="/app/org/grants" inline quiet>
               Grant stock that vests
-            </Link>
-            <Link href="/app/org/plans" className="sp-action">
+            </CutLink>
+            <CutLink href="/app/org/plans" inline quiet>
               Match what they save
-            </Link>
+            </CutLink>
           </div>
         </header>
 
@@ -64,7 +69,7 @@ export default async function OrgHome() {
             </p>
             {o.handle ? (
               <p className="sp-register-empty">
-                You can pay, run and grant from here as <span className="mono">@{o.handle}</span>. An organisation with its own public page is its own wallet: sign in with it and open an organisation page there.
+                You can pay, run and grant from here as <b>@{o.handle}</b>. An organisation with its own public page is its own wallet: sign in with it and open an organisation page there.
               </p>
             ) : (
               <OpenOrg owner={owner} />
@@ -92,24 +97,31 @@ export default async function OrgHome() {
             <p className="sp-register-empty">Nothing paid yet. The first payment settles with a receipt and appears here.</p>
           ) : (
             <div className="sp-org-rows">
-              {o.recent.slice(0, 12).map((r) => (
-                <Link key={r.id} href={`/receipt/${r.sig}`} className="sp-org-row">
-                  <span className="who">{r.recipientHandle ? `@${r.recipientHandle}` : short(r.recipient)}</span>
-                  <span className="what">
-                    {r.kind === "grant" ? "granted " : r.kind === "vest" ? "vested " : ""}
-                    {r.decimals !== null ? unitsFromRaw(BigInt(r.amountRaw), r.decimals) : r.amountRaw} {r.symbol}
-                    {r.kind !== "vest" ? ` for ${usdc(BigInt(r.paidUsdc))}` : ""}
-                    {r.reason ? <span className="why"> · “{r.reason}”</span> : null}
-                  </span>
-                  <span className="when">{since(r.settledUnix, now * 1000)}</span>
-                </Link>
-              ))}
+              {o.recent.slice(0, 12).map((r) => {
+                const name = nameOf(r.symbol);
+                const stockUsd = usdc(BigInt(r.paidUsdc));
+                const label = r.kind === "grant" ? "Granted" : r.kind === "vest" ? "Vested" : "Paid in stock";
+                return (
+                  <PayLine
+                    key={r.id}
+                    href={`/receipt/${r.sig}`}
+                    who={r.recipientHandle ? `@${r.recipientHandle}` : short(r.recipient)}
+                    why={r.reason ? r.reason : undefined}
+                    label={label}
+                    amount={r.kind === "vest" ? "Vested" : stockUsd}
+                    stock={r.kind === "vest" ? null : stockUsd}
+                    stockName={name}
+                    mint={r.asset}
+                    sub={`${r.decimals !== null ? unitsFromRaw(BigInt(r.amountRaw), r.decimals) : r.amountRaw} ${r.symbol} · ${since(r.settledUnix, now * 1000)}`}
+                  />
+                );
+              })}
             </div>
           )}
         </section>
 
         {o.handle && o.kind === "org" ? (
-          <p className="sp-fact-note">
+          <p className="sp-org-foot">
             Your public page: <Link href={`/@${o.handle}`}>/@{o.handle}</Link>. It names people only where they made their own savings public. <Link href="/app/org/settings">Settings and exports.</Link>
           </p>
         ) : null}
@@ -120,9 +132,9 @@ export default async function OrgHome() {
 
 function Fact({ k, v, note }: { k: string; v: string; note?: string }) {
   return (
-    <div className="sp-ledger-fact">
-      <p className="k">{k}</p>
-      <p className="v">{v}</p>
+    <div className="sp-orgfact">
+      <p className="sp-label">{k}</p>
+      <p className="v sp-wide">{v}</p>
       {note ? <p className="note">{note}</p> : null}
     </div>
   );

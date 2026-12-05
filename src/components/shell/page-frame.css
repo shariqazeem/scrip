@@ -1,0 +1,47 @@
+/**
+ * page-frame.css — the head every shelled page wears, in The Slice: the page's name in the wide
+ * face, a small uppercase label above it, one plum rule beneath. Tokens only.
+ */
+.sp-page > .sp-page-head {
+  align-items: flex-end;
+  padding-bottom: var(--s-4);
+  margin-bottom: var(--s-5);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-page > .sp-page-head .sp-page-eyebrow {
+  margin: 0 0 var(--s-2);
+  font: 700 var(--t-label) / 1 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--plum-soft);
+}
+.sp-page > .sp-page-head .sp-page-title {
+  font-size: var(--t-title);
+  line-height: 1.05;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  max-width: 24ch;
+}
+.sp-page > .sp-page-head .sp-page-sub {
+  margin-top: var(--s-2);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 60ch;
+}
+/* A quiet link beside the title: "How prices work". */
+.sp-page > .sp-page-head .sp-actions a,
+.sp-page > .sp-page-head .sp-actions button.sp-page-link {
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 3px;
+}
+/* A page whose name is all its head needs keeps it on one line with its link, on a phone too. */
+.sp-page > .sp-page-head.is-compact {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}

@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { operatorAddresses } from "@/lib/bonus";
+import { isLaunchPlanId } from "@/lib/curve/launch-plan";
 import { db } from "@/lib/db";
 import { books, planRequests } from "@/lib/db/schema";
 import { prices as jupPrices } from "@/lib/jupiter/client";
@@ -38,6 +39,8 @@ export async function openPlan(): Promise<OpenPlan | null> {
       const px = await jupPrices([...new Set(plans.map((p) => p.asset))]).catch(() => null);
       const priceOf = px && px.ok ? px.value : new Map<string, number>();
       for (const p of plans) {
+        // A launch's own Plan is offered on its launch's page, never as Scrip's own.
+        if (isLaunchPlanId(p.planId)) continue;
         const price = priceOf.get(p.asset) ?? null;
         const escrowUsd = p.escrowRaw !== null && price !== null ? (Number(p.escrowRaw) / 10 ** p.decimals) * price : null;
         if (!takesRequests(escrowUsd, p.monthlyCapUsdc)) continue;

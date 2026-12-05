@@ -1,34 +1,20 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
-import localFont from "next/font/local";
+import { Archivo } from "next/font/google";
 import { AppShell } from "@/components/shell/app-shell";
 import { Jump } from "@/components/shell/jump";
 import { Toasts } from "@/components/toast/toasts";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 import "../styles/tokens.css";
+import "../styles/parts.css";
 
-const instrument = Instrument_Sans({
+// One family does the whole system (the flagship identity, 1 December 2026): Archivo, variable in
+// width (62–125) and weight. Words at width 100; figures, the wordmark and headlines at 125, 800.
+// Tabular figures are switched on globally in tokens.css. SIL OFL 1.1, from Google Fonts.
+const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-instrument",
-  display: "swap",
-});
-// Fraunces appears only in the wordmark (and a statement's title), always at optical size 144,
-// weight 700, softness 30. So it is pinned to that one style and cut to Latin text: 11 KB in place
-// of the 120 KB variable font that was preloaded on every page (Lighthouse, 8 Oct). Made with
-// fontTools' instancer and subsetter from Google Fonts' Fraunces; SIL OFL 1.1, ./fonts/OFL-Fraunces.txt.
-const fraunces = localFont({
-  src: "./fonts/fraunces-wordmark.woff2",
-  weight: "700",
-  style: "normal",
-  variable: "--font-fraunces",
-  display: "swap",
-});
-const plexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-mono",
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
 });
 
@@ -40,7 +26,7 @@ const SITE = siteUrl();
  */
 const TITLE = "Scrip — your income invests itself";
 const DESCRIPTION =
-  "Scrip turns money moving on Solana into stocks people own. Say yes once, and a slice of every USDC payment into your wallet becomes stock such as the Nasdaq 100 or the S&P 500, by itself, in the same wallet, with a public receipt read from the chain. Whoever pays you can match it with a Plan the program enforces, and every token launched on Scrip Curve, priced in a stock on Meteora, pays a share of its trading fees into those matches.";
+  "Scrip turns money moving on Solana into stocks people own. Say yes once, and a slice of every USDC payment into your wallet becomes stock such as the Nasdaq 100 or the S&P 500, by itself, in the same wallet, with a public receipt read from the chain. Whoever pays you can match it with a Plan the program enforces, and a token launched on Scrip Curve, priced in a stock on Meteora, can pay half of its trading fees into those matches.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -64,7 +50,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // suppressHydrationWarning: the inline script below stamps `data-js` before React
     // hydrates, and React would otherwise report the attribute it did not render as a
     // mismatch. It covers this element's own attributes, nothing inside it.
-    <html lang="en" className={`${instrument.variable} ${plexMono.variable} ${fraunces.variable}`} suppressHydrationWarning>
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
       <head>
         {/* The film hides a scene only where a scene can be shown. Without this line the
             front door renders whole, in place, which is what a crawler and a browser that

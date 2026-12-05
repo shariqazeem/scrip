@@ -38,7 +38,9 @@ import { type Book, type Grant, decodeBook, decodeGrant, decodeMember, decodePla
 import { matchReceiptIx } from "@/lib/plan/instructions";
 import * as curveFees from "@/lib/curve/claims";
 import { DEPLOYED as CURVE } from "@/lib/curve/deployed";
-import { launchesOnChain, partnerPositionOf } from "@/lib/curve/launches";
+import { type ChainLaunch, launchesOnChain, partnerPositionOf } from "@/lib/curve/launches";
+import { feeTarget, launchPlanAddress, launchPlanEscrow, launchPlanIdMatches } from "@/lib/curve/launch-plan";
+import { curveQuote, partnerShares } from "@/lib/curve/preset";
 import { vestIx } from "@/lib/grant/instructions";
 import { multiplierInForce } from "@/lib/corporate-actions/multiplier";
 import { readMintMultiplier } from "@/lib/corporate-actions/read-mint";
@@ -811,11 +813,42 @@ const subscribed = new Set<string>();
  * escrow, and the partner's graduation fee once (DBC pays that one to the claimer, so it is
  * forwarded the same minute). The Plan then matches savers' automatic saves from it. A backup
  * never claims.
+ *
+ * Since 5 Dec 2026 a launch can have its own Plan (`src/lib/curve/launch-plan.ts`): whenever one is
+ * open, every fee of that launch goes there and never to its stock's Plan. If the launches' own
+ * Plans cannot be read, the round is skipped rather than guessed, so a launch with a Plan never
+ * pays another.
  */
 const CURVE_EVERY_MS = Number(process.env.KEEPER_CURVE_MINUTES ?? "30") * 60_000;
 /** Below this a claim costs more in fees than it moves: 1,000 base units, under a cent of any curve stock. */
 const CURVE_MIN_RAW = BigInt(process.env.KEEPER_CURVE_MIN_RAW ?? "1000");
 let lastCurveAt = 0;
+
+type FeePlan = { readonly address: string; readonly escrow: string };
+
+/** Each launch's own Plan where one is open, read in one call per hundred launches; held when the chain refuses. */
+async function ownPlansOf(launches: readonly ChainLaunch[]): Promise<Outcome<Map<string, FeePlan>>> {
+  const wanted = launches.flatMap((l) => {
+    const stockPlan = CURVE.plans[l.stock];
+    return stockPlan ? [{ pool: l.pool, stock: l.stock, address: launchPlanAddress(stockPlan.sponsor, l.pool), escrow: launchPlanEscrow(stockPlan.sponsor, l.pool, l.stock) }] : [];
+  });
+  const out = new Map<string, FeePlan>();
+  try {
+    for (let i = 0; i < wanted.length; i += 100) {
+      const chunk = wanted.slice(i, i + 100);
+      const infos = await conn.getMultipleAccountsInfo(chunk.map((w) => w.address), "confirmed");
+      chunk.forEach((w, j) => {
+        const info = infos[j];
+        if (!info || !info.owner.equals(SCRIP_PROGRAM_ID)) return;
+        const plan = decodePlan(info.data);
+        if (plan.ok && plan.value.asset === curveQuote(w.stock).mint && launchPlanIdMatches(plan.value.planId, w.pool)) out.set(w.pool, { address: w.address.toBase58(), escrow: w.escrow.toBase58() });
+      });
+    }
+  } catch (err) {
+    return held(`the launches' own Plans could not be read (${err instanceof Error ? err.message : String(err)})`);
+  }
+  return ok(out);
+}
 
 async function launchFeesToPlan(): Promise<void> {
   if (BACKUP_AFTER_SECONDS > 0 || CLUSTER !== "mainnet-beta") return;
@@ -827,10 +860,20 @@ async function launchFeesToPlan(): Promise<void> {
     log(`launch fees: ${launches.why}`);
     return;
   }
+  const ownPlans = await ownPlansOf(launches.value);
+  if (!ownPlans.ok) {
+    log(`launch fees: ${ownPlans.why}; trying again next round`);
+    return;
+  }
   for (const launch of launches.value) {
-    const plan = CURVE.plans[launch.stock];
-    if (!plan) continue;
+    // A launch whose launcher keeps every fee (`all`) owes the partner side nothing: Scrip never touches it.
+    if (!partnerShares(launch.kind)) continue;
+    const stockPlan = CURVE.plans[launch.stock];
+    const target = feeTarget<FeePlan>(ownPlans.value.get(launch.pool) ?? null, stockPlan ? { address: stockPlan.address, escrow: stockPlan.escrow } : null);
+    if (!target) continue;
+    const plan = target.plan;
     const planKey = new PublicKey(plan.address);
+    const into = target.own ? "its own Plan" : "its stock's Plan";
     const label = launch.symbol ?? launch.pool.slice(0, 6);
     const partner = launch.dammPool ? await partnerPositionOf(conn, launch.dammPool, keeper.publicKey.toBase58()) : null;
     const source = { pool: launch.pool, stock: launch.stock, dammPool: launch.dammPool, partner };
@@ -843,7 +886,7 @@ async function launchFeesToPlan(): Promise<void> {
     try {
       if (w.onCurve >= CURVE_MIN_RAW) {
         const tx = await curveFees.curveFeeToPlan(conn, { pool: launch.pool, claimer: keeper.publicKey, plan: planKey, amount: w.onCurve });
-        if (tx.ok) log(`${label}: ${w.onCurve} base units of ${launch.stock} launch fee into its Plan (${(await sendAndConfirm(conn, tx.value, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
+        if (tx.ok) log(`${label}: ${w.onCurve} base units of ${launch.stock} launch fee into ${into} (${(await sendAndConfirm(conn, tx.value, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
       }
       if (w.graduationFeeWaiting) {
         const account = curveFees.claimerQuoteAccount(keeper.publicKey, launch.stock);
@@ -854,16 +897,16 @@ async function launchFeesToPlan(): Promise<void> {
           const after = BigInt((await conn.getTokenAccountBalance(account, "confirmed")).value.amount);
           if (after > before) {
             const fwd = new Transaction().add(curveFees.forwardToPlan({ claimer: keeper.publicKey, escrow: new PublicKey(plan.escrow), amount: after - before, stock: launch.stock }));
-            log(`${label}: ${after - before} base units of graduation fee into its Plan (${(await sendAndConfirm(conn, fwd, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
+            log(`${label}: ${after - before} base units of graduation fee into ${into} (${(await sendAndConfirm(conn, fwd, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
           }
         }
       }
       if (w.onPosition >= CURVE_MIN_RAW) {
         const tx = await curveFees.positionFeeToPlan(conn, { source, claimer: keeper.publicKey, plan: planKey });
-        if (tx.ok) log(`${label}: ${w.onPosition} base units of graduated-pool fee into its Plan (${(await sendAndConfirm(conn, tx.value, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
+        if (tx.ok) log(`${label}: ${w.onPosition} base units of graduated-pool fee into ${into} (${(await sendAndConfirm(conn, tx.value, [keeper], SEND_ALSO)).slice(0, 8)}…)`);
       }
     } catch (err) {
-      log(`${label}: moving launch fees into its Plan failed:`, err instanceof Error ? err.message : err);
+      log(`${label}: moving launch fees into ${into} failed:`, err instanceof Error ? err.message : err);
     }
   }
 }

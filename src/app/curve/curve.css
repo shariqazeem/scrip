@@ -1,183 +1,399 @@
-/* ── Scrip Curve on scrip.work: the launch list, the launch form, a launch's page ─────────── */
-.sp-cv-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  margin: 0 0 var(--s-6);
+/**
+ * curve.css — the Launchpad in the flagship identity (1 December 2026): /curve, /curve/<pool>,
+ * /curve/launch and /builders. A launch is a trading fee drawn as a slab, with the slice that
+ * leaves for savers cut from it. Aliases only: every value is a token from src/styles/tokens.css,
+ * and the slab and the button come from src/styles/parts.css. Self-contained: these pages need no
+ * other surface's stylesheet.
+ */
+
+.sp-cv {
+  color: var(--plum);
 }
-.sp-cv-stocks-line {
-  margin: 0 0 var(--s-5);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+.sp-cv *,
+.sp-cv *::before,
+.sp-cv *::after {
+  box-sizing: border-box;
+}
+.sp-cv.sp-cv a {
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 3px;
+}
+.sp-cv.sp-cv a:hover {
+  color: var(--plum-deep);
+}
+.sp-cv.sp-cv a.sp-cutbtn,
+.sp-cv.sp-cv a.sp-cutbtn:hover,
+.sp-cv.sp-cv a.sp-cv-chip,
+.sp-cv.sp-cv a.sp-cv-chip:hover {
+  text-decoration: none;
+}
+.sp-cv :focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+.sp-cv code {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+/* Stock logos are square tiles here, whatever the shared logo does elsewhere. */
+.sp-cv .sp-logo {
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--mist);
 }
 
-.sp-cv-list {
-  display: grid;
-  gap: var(--s-2);
+/* ── the head of a launchpad screen ─────────────────────────────────── */
+.sp-cv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 44px;
+  margin: 0 0 var(--s-4);
+}
+.sp-cv-title {
+  margin: 0;
+  font: var(--weight-figure) var(--t-title) / 1.05 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-cv a.sp-cv-how,
+.sp-cv a.sp-cv-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: var(--t-body);
+}
+.sp-cv.sp-cv a.sp-cv-back {
+  gap: var(--s-1);
+  text-decoration: none;
+  font-size: var(--t-row);
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+}
+.sp-cv.sp-cv a.sp-cv-back:hover {
+  text-decoration: underline;
+}
+.sp-cv-pitch {
   margin: 0 0 var(--s-5);
+  max-width: 20ch;
+  font: var(--weight-figure) clamp(1.5rem, 1.1rem + 1.8vw, 2.5rem) / 1.08 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  text-wrap: balance;
+}
+.sp-cv-h {
+  margin: 0;
+  font: var(--weight-figure) var(--t-title) / 1.05 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-cv-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-3);
+}
+.sp-cv-note {
+  margin: 0;
+  max-width: 64ch;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+.sp-cv-fine {
+  margin: 0;
+  max-width: 72ch;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+.sp-cv-countlink {
+  margin-top: var(--s-4);
+}
+.sp-cv-fine strong {
+  color: var(--plum);
+  font-weight: 700;
+}
+.sp-cv-empty {
+  margin: 0;
+  padding: var(--s-5) 0;
+  border-top: var(--rule) solid var(--line);
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+
+/* ── a trading fee, cut: the slice is the savers' part of it ────────── */
+.sp-cv-fee {
+  --h: 56px;
+  max-width: 520px;
+  padding-top: calc(var(--h) * 0.25);
+  padding-right: calc(var(--h) * 0.06);
+}
+.sp-cv-fee .sp-cut-slab {
+  display: flex;
+  align-items: center;
+  min-width: 64px;
+  padding: 0 calc(var(--h) * var(--lean) + 6px) 0 var(--s-4);
+  font-size: var(--t-body);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sp-cv-fee .sp-cut-slice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: max-content;
+  padding: 0 calc(var(--h) * var(--lean) + 10px);
+  color: var(--plum);
+  font-size: var(--t-body);
+  font-weight: var(--weight-figure);
+  white-space: nowrap;
+}
+
+/* ── a stock as a chip: a square tile and its name ──────────────────── */
+.sp-cv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.sp-cv-launch {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s-2) var(--s-4);
-  align-items: center;
-  padding: var(--s-3) var(--s-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: var(--ink);
-  text-decoration: none;
-}
-.sp-cv-launch:hover {
-  border-color: var(--accent);
-}
-.sp-cv-launch .who {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.sp-cv-launch .sym {
-  font-family: var(--font-mono);
-  font-weight: 600;
-}
-.sp-cv-launch .name {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sp-cv-launch .where {
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
-  text-align: right;
-}
-.sp-cv-launch .sp-cv-bar {
-  grid-column: 1 / -1;
-}
-
-.sp-cv-bar {
-  position: relative;
-  height: 8px;
-  background: var(--border);
-  border-radius: var(--r-pill);
-  overflow: hidden;
-}
-.sp-cv-bar .fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--accent);
-  border-radius: var(--r-pill);
-}
-.sp-cv-bar.is-done .fill {
-  background: var(--ok);
-}
-
 .sp-cv-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  padding: 2px var(--s-2);
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border-strong);
-  font-size: var(--fs-caption);
-  color: var(--ink-muted);
-  background: var(--surface);
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 6px var(--s-3) 6px 6px;
+  border: var(--rule) solid var(--plum);
+  background: var(--paper);
+  color: var(--plum);
+  font: 700 var(--t-body) / 1.1 var(--font-sans);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease-cut);
 }
-.sp-cv-chip.is-ok {
-  border-color: var(--ok-border);
-  background: var(--ok-soft);
-  color: var(--ok);
+.sp-cv-chip.is-small {
+  min-height: 44px;
+  font-size: var(--t-small);
+}
+.sp-cv-chip:hover {
+  background: var(--mist);
+}
+.sp-cv-chip.is-on,
+.sp-cv-chip[aria-checked="true"] {
+  background: var(--cut);
+}
+.sp-cv-chip:disabled {
+  cursor: not-allowed;
+  border-color: var(--line);
+  color: var(--plum-soft);
+  background: var(--paper);
+}
+.sp-cv-chip small {
+  font-size: var(--t-label);
+  font-weight: 500;
 }
 
-/* the launch form */
-.sp-cv-form {
+/* ── facts: a name on the left, what the chain says on the right ────── */
+.sp-cv-facts {
+  margin: 0;
+  border-top: var(--rule) solid var(--line);
+}
+.sp-cv-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.4;
+}
+.sp-cv-fact dt {
+  flex: none;
+  max-width: 50%;
+  color: var(--plum-soft);
+}
+.sp-cv-fact dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sp-cv-fact.is-savers {
+  border-bottom-color: var(--plum);
+}
+.sp-cv-fact.is-savers dt {
+  color: var(--plum);
+  font-weight: 700;
+}
+.sp-cv-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  vertical-align: bottom;
+}
+/* Facts that are sentences: the name above on a phone, beside from a tablet up. */
+.sp-cv-facts.is-prose .sp-cv-fact {
+  display: grid;
+  gap: var(--s-1);
+  line-height: 1.55;
+}
+.sp-cv-facts.is-prose dt {
+  max-width: none;
+  color: var(--plum);
+  font-weight: 700;
+}
+.sp-cv-facts.is-prose dd {
+  text-align: left;
+  font-weight: 500;
+  color: var(--plum-soft);
+}
+@media (min-width: 720px) {
+  .sp-cv-facts.is-prose .sp-cv-fact {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s-5);
+  }
+}
+
+/* ── the strip: TRADES · TO SAVERS · CURVE ──────────────────────────── */
+.sp-cv-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: var(--rule) solid var(--plum);
+}
+.sp-cv-strip > div {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-3);
+}
+.sp-cv-strip > div + div {
+  border-left: var(--rule) solid var(--plum);
+}
+.sp-cv-strip .v {
+  margin: 0;
+  font: var(--weight-figure) var(--t-title) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.sp-cv-strip .s {
+  font-size: var(--t-small);
+  line-height: 1.25;
+  font-weight: 500;
+}
+.sp-cv-strip .is-cut {
+  background: var(--cut);
+}
+.sp-cv-strip .is-cut .sp-label {
+  color: var(--plum);
+}
+
+/* ── a drawer: the details, and the machine words ───────────────────── */
+.sp-cv-more {
+  border-top: var(--rule) solid var(--plum);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-cv-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  cursor: pointer;
+  list-style: none;
+  font: var(--weight-figure) var(--t-row) / 1.2 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+}
+.sp-cv-more > summary::-webkit-details-marker {
+  display: none;
+}
+.sp-cv-more > summary::after {
+  content: "+";
+  font-size: 24px;
+  font-stretch: var(--stretch-text);
+  font-weight: 500;
+}
+.sp-cv-more[open] > summary::after {
+  content: "−";
+}
+.sp-cv-more-body {
   display: grid;
   gap: var(--s-5);
-  max-width: 640px;
+  padding: var(--s-2) 0 var(--s-6);
+}
+.sp-cv-more-body .sp-cv-label {
+  margin: var(--s-3) 0 calc(var(--s-3) * -1);
+}
+.sp-cv-panel {
+  display: grid;
+  align-content: start;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  background: var(--mist);
+}
+.sp-cv-panel .sp-cv-label {
+  margin: 0;
+}
+/* ── the launch form ────────────────────────────────────────────────── */
+.sp-cv-form {
+  display: grid;
+  gap: var(--s-6);
+  max-width: 600px;
+  margin-top: var(--s-6);
 }
 .sp-cv-step {
   display: grid;
-  gap: var(--s-2);
-}
-.sp-cv-step > .k {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--ink);
-}
-.sp-cv-stocks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-2);
-}
-.sp-cv-stock {
-  display: grid;
-  gap: 2px;
-  padding: var(--s-3) var(--s-4);
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-.sp-cv-stock.has-logo {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "logo n" "logo d";
-  column-gap: var(--s-3);
-  align-items: center;
-}
-.sp-cv-stock.has-logo .sp-logo {
-  grid-area: logo;
-}
-.sp-cv-stock.has-logo .n {
-  grid-area: n;
-}
-.sp-cv-stock.has-logo .d {
-  grid-area: d;
-}
-.sp-cv-stock:hover {
-  border-color: var(--accent);
-}
-.sp-cv-stock.is-on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.sp-cv-stock .n {
-  font-weight: 600;
-}
-.sp-cv-stock .d {
-  font-size: var(--fs-caption);
-  color: var(--ink-muted);
+  gap: var(--s-3);
 }
 .sp-cv-input {
-  height: 46px;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-body);
   width: 100%;
+  height: 52px;
+  padding: 0 var(--s-3);
+  border: var(--rule) solid var(--plum);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--plum);
+  font: 700 var(--t-row) / 1 var(--font-sans);
 }
-.sp-cv-input.mono {
-  font-family: var(--font-mono);
+.sp-cv-input::placeholder {
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+.sp-cv-input.is-symbol {
   text-transform: uppercase;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
 }
-.sp-cv-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
+.sp-cv-input.is-amount {
+  width: 120px;
+  height: 44px;
+  font-size: var(--t-body);
 }
 .sp-cv-pair {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--s-3);
+  gap: var(--s-2);
+}
+/* On a phone a third of the row cannot hold a ten-letter symbol in the wide face: one above the other. */
+@media (max-width: 480px) {
+  .sp-cv-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .sp-cv-amounts {
   display: flex;
@@ -185,202 +401,259 @@
   gap: var(--s-2);
 }
 .sp-cv-amount {
-  height: 40px;
+  min-width: 64px;
+  height: 44px;
   padding: 0 var(--s-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
+  border: var(--rule) solid var(--plum);
+  background: var(--paper);
+  color: var(--plum);
+  font: 700 var(--t-body) / 1 var(--font-sans);
   cursor: pointer;
+  transition: background var(--dur-1) var(--ease-cut);
+}
+.sp-cv-amount:hover {
+  background: var(--mist);
 }
 .sp-cv-amount.is-on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: var(--cut);
 }
-.sp-cv-note {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
+.sp-cv-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
 }
-.sp-cv-err {
-  margin: 0;
-  padding: var(--s-3) var(--s-4);
-  font-size: var(--fs-small);
-  color: var(--err);
-  background: var(--err-soft);
-  border: 1px solid var(--err-border);
-  border-radius: var(--r-md);
+.sp-cv-kind {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  min-height: 44px;
+  padding: var(--s-3);
+  text-align: left;
+  border: var(--rule) solid var(--plum);
+  background: var(--paper);
+  color: var(--plum);
+  font: inherit;
+  cursor: pointer;
 }
-/* A full curve: no trade is possible, only its graduation. Said plainly, as the panel's heading. */
-.sp-cv-full {
-  margin: 0;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  color: var(--ink);
+.sp-cv-kind:hover {
+  background: var(--mist);
 }
+.sp-cv-kind.is-on {
+  background: var(--cut);
+}
+.sp-cv-kind .n {
+  font-weight: 700;
+}
+.sp-cv-kind .d {
+  font-size: var(--t-small);
+}
+.sp-cv-err,
 .sp-cv-done {
   margin: 0;
   padding: var(--s-3) var(--s-4);
-  font-size: var(--fs-small);
-  color: var(--ok);
+  font-size: var(--t-body);
+  line-height: 1.45;
+  font-weight: 700;
+  border: var(--rule) solid var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+}
+.sp-cv-done {
+  border-color: var(--ok);
   background: var(--ok-soft);
-  border: 1px solid var(--ok-border);
-  border-radius: var(--r-md);
+  color: var(--ok);
+}
+.sp-cv-full {
+  margin: 0;
+  font: var(--weight-figure) var(--t-title) / 1.05 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
 }
 .sp-cv-preview {
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-md);
+  padding: var(--s-3);
+  background: var(--mist);
 }
 .sp-cv-preview img {
+  flex: none;
   width: 64px;
   height: 64px;
-  border-radius: var(--r-pill);
-  flex: none;
 }
 .sp-cv-preview .t {
   display: grid;
   gap: 2px;
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+  min-width: 0;
+  font-size: var(--t-body);
+  color: var(--plum-soft);
 }
 .sp-cv-preview .t b {
-  color: var(--ink);
-  font-family: var(--font-mono);
+  color: var(--plum);
+  font: var(--weight-figure) var(--t-row) / 1.1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
-.sp-cv-wallets {
+.sp-cv-wallets,
+.sp-cv-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+}
+.sp-cv-actions .sp-cutbtn {
+  flex: 1 1 260px;
 }
 
-/* a launch's page */
+/* ── one launch ─────────────────────────────────────────────────────── */
+.sp-cv-one {
+  display: grid;
+  gap: var(--s-6);
+  margin: 0 0 var(--s-7);
+}
+.sp-cv-about,
+.sp-cv-act {
+  display: grid;
+  align-content: start;
+  gap: var(--s-5);
+  min-width: 0;
+}
+@media (min-width: 960px) {
+  .sp-cv-one {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--s-8);
+    align-items: start;
+  }
+  .sp-cv-act {
+    position: sticky;
+    top: var(--s-5);
+  }
+}
 .sp-cv-head {
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  margin: 0 0 var(--s-5);
-}
-.sp-cv-head img {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--r-pill);
-  flex: none;
+  min-width: 0;
 }
 .sp-cv-head .t {
   display: grid;
-  gap: 2px;
+  gap: var(--s-1);
+  min-width: 0;
+  flex: 1 1 auto;
+  /* The symbol is sized by the room it has, so a ten-letter name never breaks mid-word. */
+  container-type: inline-size;
 }
 .sp-cv-head .sym {
-  font-family: var(--font-mono);
-  font-size: var(--fs-h2);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  margin: 0;
+  font: var(--weight-figure) min(3rem, 12.5cqi) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  white-space: nowrap;
 }
-.sp-cv-head .meta {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+.sp-cv-head .in {
+  font-size: var(--t-body);
+  color: var(--plum-soft);
 }
-.sp-cv-progress {
-  display: grid;
-  gap: var(--s-2);
-  margin: 0 0 var(--s-5);
+.sp-cv-about .sp-cv-fee {
+  max-width: none;
 }
-.sp-cv-progress .nums {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+.sp-cv-about .sp-cv-fee .sp-cut-slab,
+.sp-cv-about .sp-cv-fee .sp-cut-slice {
+  font-size: var(--t-row);
 }
+
 .sp-cv-trade {
   display: grid;
   gap: var(--s-4);
-  max-width: 560px;
-  padding: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg);
-  margin: 0 0 var(--s-6);
 }
 .sp-cv-tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  width: max-content;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: var(--rule) solid var(--plum);
 }
 .sp-cv-tab {
-  height: 36px;
-  padding: 0 var(--s-4);
+  height: 48px;
   border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--ink-muted);
-  font: inherit;
-  font-weight: 600;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--plum);
+  font: var(--weight-figure) var(--t-row) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
   cursor: pointer;
 }
+.sp-cv-tab:hover {
+  background: var(--mist);
+}
 .sp-cv-tab.is-on {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--plum);
+  color: var(--white);
+}
+.sp-cv-pay {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: calc(var(--s-4) * -1 - var(--rule));
+  padding: var(--s-4);
+  border: var(--rule) solid var(--plum);
+}
+.sp-cv-pay .k {
+  color: var(--plum-soft);
+  font-size: var(--t-body);
+}
+.sp-cv-pay .v {
+  font: var(--weight-figure) var(--t-title) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  text-align: right;
+}
+.sp-cv-pay .v small {
+  font: 700 var(--t-small) / 1 var(--font-sans);
+  font-stretch: var(--stretch-text);
+  letter-spacing: 0;
 }
 .sp-cv-bal {
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+  margin: 0;
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+/* The launcher's own row: what their part of the fees has come to, and the one way to take it. */
+.sp-cv-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  background: var(--mist);
+  font-size: var(--t-body);
+}
+.sp-cv-mine .k {
+  color: var(--plum-soft);
+}
+.sp-cv-mine .v {
+  font-weight: 700;
+}
+.sp-cv-mine .sp-cutbtn {
+  margin-left: auto;
 }
 
-@media (max-width: 560px) {
-  .sp-cv-stocks,
-  .sp-cv-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sp-cv-trade {
-    padding: var(--s-4);
-  }
-}
-
-/* ── a launch's curve, drawn from the chain: the whole path, the filled part, every trade ───── */
+/* ── a launch's curve, from the chain: the path, the filled part, every trade ── */
 .sp-cv-chart {
-  margin: 0 0 var(--s-6);
-  padding: var(--s-4) var(--s-5) var(--s-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  margin: 0;
 }
 .sp-cv-chart .head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s-2) var(--s-4);
-  margin: 0 0 var(--s-2);
-}
-.sp-cv-chart .head .t {
-  font-weight: 600;
-  color: var(--ink);
+  min-height: 44px;
 }
 .sp-cv-chart .head .live {
-  font-size: var(--fs-small);
-  color: var(--accent);
-  text-underline-offset: 3px;
-}
-.sp-cv-chart .head .live:hover {
-  color: var(--accent-strong);
-}
-.sp-cv-chart .head .soon {
-  font-size: var(--fs-small);
-  color: var(--ink-faint);
+  font-size: var(--t-body);
+  font-weight: 700;
 }
 .sp-cv-chart svg {
   display: block;
@@ -389,102 +662,315 @@
   overflow: visible;
 }
 .sp-cv-chart .grid {
-  stroke: var(--border);
-  stroke-width: 1;
+  stroke: var(--line);
+  stroke-width: 1.5;
 }
 .sp-cv-chart .axis {
-  stroke: var(--border-strong);
+  stroke: var(--plum);
   stroke-width: 1.5;
 }
 .sp-cv-chart .area {
-  fill: var(--accent-soft);
+  fill: var(--mist);
 }
 .sp-cv-chart .whole {
   fill: none;
-  stroke: var(--border-strong);
-  stroke-width: 2;
+  stroke: var(--plum-soft);
+  stroke-width: 1.5;
   stroke-dasharray: 5 6;
 }
 .sp-cv-chart .filled {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke: var(--plum);
+  stroke-width: 3;
+  stroke-linejoin: miter;
 }
 .sp-cv-chart .goal {
-  stroke: var(--ink-faint);
+  stroke: var(--plum);
   stroke-width: 1.5;
   stroke-dasharray: 3 5;
 }
 .sp-cv-chart .goal-label,
 .sp-cv-chart .mark-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
-  fill: var(--ink-muted);
+  font-weight: 700;
+  fill: var(--plum-soft);
 }
-.sp-cv-chart .mark circle {
-  fill: var(--surface);
-  stroke: var(--accent);
-  stroke-width: 2.5;
+.sp-cv-chart .mark polygon {
+  fill: var(--cut);
+  stroke: var(--plum);
+  stroke-width: 1.5;
 }
-.sp-cv-chart .mark.sell circle {
-  stroke: var(--ink-muted);
+.sp-cv-chart .mark.sell polygon {
+  fill: var(--paper);
 }
 .sp-cv-chart .now {
-  fill: var(--accent);
-  stroke: var(--surface);
-  stroke-width: 3;
+  fill: var(--plum);
+  stroke: var(--paper);
+  stroke-width: 2;
 }
 .sp-cv-chart .axis-labels {
   display: flex;
   justify-content: space-between;
   margin-top: var(--s-1);
-  font-family: var(--font-mono);
-  font-size: var(--fs-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
 }
 .sp-cv-chart .note {
   margin: var(--s-3) 0 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
 }
-@media (max-width: 520px) {
-  .sp-cv-chart {
-    padding: var(--s-3) var(--s-3) var(--s-3);
+
+@media (max-width: 560px) {
+  .sp-cv-kinds {
+    grid-template-columns: minmax(0, 1fr);
   }
   .sp-cv-chart .mark-label {
     display: none;
   }
+  .sp-cv-strip > div {
+    padding: var(--s-2) var(--s-3) var(--s-3);
+  }
+  .sp-cv-fee .sp-cut-slab,
+  .sp-cv-fee .sp-cut-slice,
+  .sp-cv-about .sp-cv-fee .sp-cut-slab,
+  .sp-cv-about .sp-cv-fee .sp-cut-slice {
+    font-size: var(--t-body);
+  }
+  .sp-cv-about .sp-cv-fee {
+    --h: 72px !important;
+  }
 }
 
-/* Inside the app frame since 10 Oct: the launchpad keeps its reading column, so a form and a
-   trade panel never stretch across a wide screen. */
-.sp-cv-body {
+/* ── builders week (/builders): the same parts, on a public page ───── */
+.sp-cv-builders {
+  display: grid;
+  gap: var(--s-7);
   max-width: var(--measure);
 }
+.sp-cv-builders .sp-cv-sec {
+  display: grid;
+  gap: var(--s-3);
+}
+.sp-cv-builders .sp-cv-label {
+  margin: 0;
+}
 
-/* The launcher's own row: what their half of the fees has come to, and the one way to take it. */
-.sp-cv-mine {
+/* ── a launch's own picture, words and links (since 3 December 2026) ──
+   The launcher's, not Scrip's: a square tile like every logo here, and the words on a quiet panel
+   that says whose they are. */
+.sp-cv-own {
+  flex: none;
+  display: block;
+  object-fit: cover;
+  background: var(--mist);
+}
+/* A launch without its own picture: its symbol's first letter on plum above the cut's band, after
+   the picture Scrip draws for it (/api/curve/icon). Never the stock's logo. */
+.sp-cv-tile {
+  --size: 64px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  background: var(--plum);
+  color: var(--paper);
+}
+.sp-cv-tile .i {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  font: var(--weight-figure) calc(var(--size) * 0.46) / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+}
+.sp-cv-tile::after {
+  content: "";
+  flex: none;
+  height: calc(var(--size) * 0.16);
+  background: var(--cut);
+}
+.sp-cv-words {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  background: var(--mist);
+}
+.sp-cv-words .d {
+  margin: 0;
+  max-width: 64ch;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum);
+  overflow-wrap: anywhere;
+}
+.sp-cv-words .links {
   display: flex;
   flex-wrap: wrap;
+  gap: 0 var(--s-4);
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.sp-cv-words .links a {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-2) var(--s-4);
-  padding: var(--s-3) var(--s-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-md);
-  font-size: var(--fs-small);
+  min-height: 44px;
+  overflow-wrap: anywhere;
 }
-.sp-cv-mine .k {
-  color: var(--ink-muted);
+.sp-cv-words .by {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--plum-soft);
 }
-.sp-cv-mine .v {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
+
+/* the launch form's optional drawer: a logo tile, a description, three links */
+.sp-cv-form .sp-cv-more > summary small {
+  margin-left: var(--s-2);
+  font-size: var(--t-small);
+  font-stretch: var(--stretch-text);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--plum-soft);
 }
-.sp-cv-mine .sp-btn {
-  margin-left: auto;
+.sp-cv-form .sp-cv-more > summary span {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.sp-cv-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.sp-cv-logo-pick {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: var(--rule) solid var(--plum);
+  background: var(--mist);
+  color: var(--plum);
+  font: 700 var(--t-small) / 1.2 var(--font-sans);
+  text-align: center;
+  cursor: pointer;
+}
+.sp-cv-logo-pick:hover {
+  background: var(--paper);
+}
+.sp-cv-logo-pick:focus-within {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+.sp-cv-logo-pick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp-cv-logo-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sp-cv-logo-t {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--plum-soft);
+}
+.sp-cv-logo-t button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: var(--rule) solid var(--plum);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--plum);
+  font: 700 var(--t-small) / 1 var(--font-sans);
+  cursor: pointer;
+}
+.sp-cv-logo-t button:hover {
+  background: var(--mist);
+}
+.sp-cv-field {
+  display: grid;
+  gap: var(--s-2);
+}
+.sp-cv-textarea {
+  width: 100%;
+  min-height: 104px;
+  padding: var(--s-3);
+  border: var(--rule) solid var(--plum);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--plum);
+  font: 500 var(--t-body) / 1.45 var(--font-sans);
+  resize: vertical;
+}
+.sp-cv-textarea::placeholder {
+  color: var(--ink-faint);
+}
+.sp-cv-count {
+  justify-self: end;
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-cv-count.is-over {
+  color: var(--err);
+  font-weight: 700;
+}
+.sp-cv-input.is-link {
+  height: 48px;
+  font-size: var(--t-body);
+  font-weight: 600;
+}
+.sp-cv-linkset {
+  display: grid;
+  gap: var(--s-2);
+}
+@media (min-width: 640px) {
+  .sp-cv-linkset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.sp-cv-why {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--err);
+}
+.sp-cv-preview .t .d {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--t-small);
+}
+
+/* ── this launch's savers: its own Plan, or the way to ask for one (since 5 Dec 2026) ── */
+.sp-cv-savers {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+}
+.sp-cv-savers .sp-planm-big,
+.sp-cv-savers .sp-planm-p {
+  margin: 0;
+}
+.sp-cv-savers .sp-plan-join-act {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
 }

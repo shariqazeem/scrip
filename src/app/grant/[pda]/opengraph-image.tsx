@@ -1,25 +1,19 @@
 import { ImageResponse } from "next/og";
 import { PublicKey } from "@solana/web3.js";
+import { OgMark, OgWhole, ShareCard, ogFonts, ogHost, ogLogo } from "@/components/receipt/og";
 import { readGrantAt } from "@/lib/book/read-grant";
-import { dateUTC, unitsFromRaw, usdc } from "@/lib/format";
+import { dateUTC, short, unitsFromRaw, usdc } from "@/lib/format";
+import { nameOf } from "@/lib/save/names";
 
 export const runtime = "nodejs";
-export const alt = "A Scrip grant";
+export const alt = "A grant of stock that vests, on Scrip";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const paper = "#f7f5ef";
-const ink = "#14161c";
-const muted = "#5a5d66";
-const faint = "#8b8e97";
-const line = "#e4dfd3";
-const accent = "#2b4acb";
-const ok = "#15803d";
-const flexRow = { display: "flex" as const, flexDirection: "row" as const };
-const flexCol = { display: "flex" as const, flexDirection: "column" as const };
-
+/** A GRANT'S CARD: what was bought, into what, how much of it has vested. Read from the grant's own account. */
 export default async function Image({ params }: { params: Promise<{ pda: string }> }) {
   const { pda } = await params;
+  const fonts = await ogFonts();
   let g = null;
   try {
     const r = await readGrantAt(new PublicKey(pda));
@@ -27,37 +21,26 @@ export default async function Image({ params }: { params: Promise<{ pda: string 
   } catch {
     g = null;
   }
-  const units = g && g.asset_ ? `${unitsFromRaw(g.totalRaw, g.asset_.decimals)} ${g.asset_.symbol}` : g ? `${g.totalRaw} units` : "";
-  const pct = g && g.totalRaw > 0n ? Number((g.releasedRaw * 10_000n) / g.totalRaw) / 100 : 0;
+  if (!g) return new ImageResponse(<ShareCard ground="plum" art={<OgMark ground="plum" />} big="No grant at this address." />, { ...size, fonts });
+  const pct = g.totalRaw > 0n ? Number((g.releasedRaw * 10_000n) / g.totalRaw) / 100 : 0;
+  const days = Math.round(g.durationSecs / 86_400);
+  const bought = usdc(g.declaredUsdc);
   return new ImageResponse(
     (
-      <div style={{ ...flexCol, width: "100%", height: "100%", background: paper, padding: 56, fontFamily: "monospace", color: ink, justifyContent: "space-between" }}>
-        <div style={{ ...flexRow, justifyContent: "space-between", fontSize: 24, color: faint }}>
-          <div style={{ ...flexRow, alignItems: "center", gap: 12, color: ink }}>
-            <div style={{ display: "flex", width: 12, height: 12, borderRadius: 12, background: ok }} />
-            <div style={{ display: "flex" }}>A grant that vests</div>
-          </div>
-          <div style={{ display: "flex" }}>Scrip</div>
-        </div>
-        <div style={{ ...flexCol, gap: 10 }}>
-          <div style={{ display: "flex", fontSize: 54, fontWeight: 700, letterSpacing: -2, lineHeight: 1.05, fontFamily: "sans-serif" }}>
-            {g ? `${units}, vesting ${g.durationSecs > 0 ? `over ${Math.round(g.durationSecs / 86_400)} days` : "at the cliff"}.` : "No grant at this address."}
-          </div>
-          <div style={{ display: "flex", fontSize: 24, color: muted }}>{g ? `Bought for ${usdc(g.declaredUsdc)} on ${dateUTC(g.createdUnix)}. In an escrow the payer cannot spend; while it vests, dividends reinvest into it.` : ""}</div>
-        </div>
-        {g ? (
-          <div style={{ ...flexCol, gap: 18, borderTop: `2px solid ${line}`, paddingTop: 28 }}>
-            <div style={{ display: "flex", width: "100%", height: 16, borderRadius: 8, border: `2px solid ${line}`, background: "#fff", overflow: "hidden" }}>
-              <div style={{ display: "flex", width: `${pct}%`, height: "100%", background: accent }} />
-            </div>
-            <div style={{ ...flexRow, justifyContent: "space-between", fontSize: 24, color: muted }}>
-              <div style={{ display: "flex" }}>{pct.toFixed(1)}% vested · {g.vests} vest{g.vests === 1 ? "" : "s"}</div>
-              <div style={{ display: "flex" }}>{g.state}</div>
-            </div>
-          </div>
-        ) : null}
-      </div>
+      <ShareCard
+        ground="plum"
+        art={<OgWhole label="Granted in stock" amount={bought.replace(/\.00$/, "")} />}
+        logo={await ogLogo(g.asset_ ? g.asset_.mint : null)}
+        big={bought}
+        line={`of ${g.asset_ ? nameOf(g.asset_.symbol) : "stock"}, vesting ${g.durationSecs > 0 ? `over ${days} days` : "at the cliff"}`}
+        cells={[
+          { k: "Vested", v: `${pct.toFixed(1)}%`, cut: true },
+          { k: g.asset_ ? g.asset_.symbol : "Units", v: g.asset_ ? unitsFromRaw(g.totalRaw, g.asset_.decimals) : g.totalRaw.toString() },
+          { k: "Vests", v: String(g.vests), note: g.state },
+        ]}
+        foot={`${dateUTC(g.createdUnix)} · ${ogHost()}/grant/${short(pda)}`}
+      />
     ),
-    size,
+    { ...size, fonts },
   );
 }

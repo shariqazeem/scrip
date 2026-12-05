@@ -1,7 +1,8 @@
 import { assetByMint } from "@/lib/assets/registry";
 import type { LiveArrival } from "@/lib/book/live-types";
 import type { receipts } from "@/lib/db/schema";
-import { bps, dateUTC, measuresOn, short, stampUTC, unitsFromRaw, usdc } from "@/lib/format";
+import { bps, cap, dateUTC, measuresOn, short, stampUTC, unitsFromRaw, usdc } from "@/lib/format";
+import { nameOf } from "@/lib/save/names";
 import { startedWith } from "@/lib/start/memo";
 import { walletTag } from "@/lib/team";
 import { measuredReading } from "@/lib/keep-rate";
@@ -43,6 +44,18 @@ export function arrivalUnits(a: LiveArrival): { units: string; symbol: string } 
 }
 
 /**
+ * "Held after 7 days", in words: Yes when all of it was still in the wallet the day the program
+ * measured it, the share when part was, No when none was; before that, the day it is measured.
+ */
+export function heldWords(at: number, balanceRaw: string | bigint, amountRaw: string | bigint, dueUnix: number): { v: string; tone: "ok" | "warn" | "muted" } {
+  if (!at) return { v: measuresOn(dueUnix), tone: "muted" };
+  const bal = BigInt(balanceRaw);
+  const m = measuredReading(bal, BigInt(amountRaw));
+  if (m.tone === "ok") return { v: `Yes, on ${dateUTC(at)}`, tone: "ok" };
+  return { v: bal === 0n ? `No, on ${dateUTC(at)}` : `${cap(m.share ?? "part of it")}, on ${dateUTC(at)}`, tone: "warn" };
+}
+
+/**
  * A stub from an arrival — for the landing, the ledger, the home screen and the public page,
  * where the cache is the source of speed and every row mirrors an account anyone can open.
  */
@@ -70,33 +83,54 @@ export function StubFromArrival({
     sections.push({ rows: [{ k: `Added by ${a.match.by}`, v: `${usdc(BigInt(a.match.usdc))} → ${matched} ${symbol}`, tone: "ok" }] });
   }
   if (showHeld) {
-    const d = a.decimals ?? 0;
-    const shareOf = (raw: string) => { const m = measuredReading(BigInt(raw), BigInt(a.amountRaw)); return m.share ? ` · ${m.share}` : ""; };
     sections.push({
-      title: "Still held",
       rows: [
-        { k: "7 days", v: a.measured7dAt ? `${unitsFromRaw(BigInt(a.measured7dRaw), d)} on ${dateUTC(a.measured7dAt)}${shareOf(a.measured7dRaw)}` : measuresOn(a.settledUnix + 7 * 86_400), tone: a.measured7dAt ? measuredReading(BigInt(a.measured7dRaw), BigInt(a.amountRaw)).tone : "muted" },
-        { k: "30 days", v: a.measured30dAt ? `${unitsFromRaw(BigInt(a.measured30dRaw), d)} on ${dateUTC(a.measured30dAt)}${shareOf(a.measured30dRaw)}` : measuresOn(a.settledUnix + 30 * 86_400), tone: a.measured30dAt ? measuredReading(BigInt(a.measured30dRaw), BigInt(a.amountRaw)).tone : "muted" },
+        { k: "Held after 7 days", ...heldWords(a.measured7dAt, a.measured7dRaw, a.amountRaw, a.settledUnix + 7 * 86_400) },
+        { k: "Held after 30 days", ...heldWords(a.measured30dAt, a.measured30dRaw, a.amountRaw, a.settledUnix + 30 * 86_400) },
       ],
     });
   }
+  const paid = BigInt(a.paidUsdc);
+  const basis = BigInt(a.basisUsdc);
+  const name = a.symbol ? nameOf(a.symbol) : symbol;
+  const kindWord = a.kind === "gift" ? "A gift, claimed" : a.kind === "grant" ? "Granted, vesting" : a.kind === "vest" ? "Vested" : "Paid in stock";
+  if (!isSweep && a.reason) sections.unshift({ rows: [{ k: "For", v: `“${a.reason}”` }] });
   return (
     <Stub
       href={`/receipt/${a.sig}`}
       compact={compact}
       printing={printing}
+      kicker={isSweep ? "Saved automatically" : kindWord}
       landed={
         isSweep ? (
           <>
-            <strong>{usdc(BigInt(a.basisUsdc))}</strong> {a.atStart ? "at the start" : "landed"}
+            <strong>{usdc(basis)}</strong> {a.atStart ? "at the start" : "paid in"}
           </>
         ) : (
           <>
-            <strong>{usdc(BigInt(a.paidUsdc))}</strong> paid{a.reason ? ` for “${a.reason}”` : ""}
+            <strong>{usdc(paid)}</strong> {a.kind === "vest" ? "vested" : "paid"}
           </>
         )
       }
-      became={isSweep ? `${bps(a.rateBps)} became` : a.kind === "gift" ? "A first position, claimed" : a.kind === "grant" ? "Granted, vesting" : a.kind === "vest" ? "Vested" : "It became"}
+      became={isSweep ? `${bps(a.rateBps)} became` : kindWord}
+      dollars={paid > 0n ? usdc(paid) : undefined}
+      name={name}
+      mint={a.asset}
+      slab={
+        isSweep && basis > 0n && a.rateBps > 0
+          ? {
+              record: {
+                id: a.sig,
+                paidUsd: Number(basis) / 1e6,
+                rate: a.rateBps / 10_000,
+                added: a.match ? { usd: Number(a.match.usdc) / 1e6, by: a.match.by } : null,
+              },
+              label: a.atStart ? "At the start" : "Paid in",
+              amount: usdc(basis),
+            }
+          : undefined
+      }
+      whole={!isSweep && paid > 0n ? { label: a.kind === "vest" ? "Vested" : a.kind === "grant" ? "Granted" : a.kind === "gift" ? "A gift" : "Paid", amount: usdc(paid) } : undefined}
       units={units}
       symbol={symbol}
       when={stampUTC(a.settledUnix)}

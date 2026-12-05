@@ -10,6 +10,7 @@ import { type ReceiptRow, type Window, dueForMeasurement } from "@/lib/keep-rate
 import { type Outcome, held, ok } from "@/lib/outcome";
 import { connection } from "@/lib/solana/connection";
 import { confirmSignature } from "@/lib/solana/confirm";
+import { SCRIP_PROGRAM_ID } from "@/lib/solana/program";
 
 /**
  * THE MEASUREMENT CRANK — calls `measure_receipt` at 7 and 30 days.
@@ -53,13 +54,23 @@ export async function measureDue(
     for (const row of dueForMeasurement(asRows, window, now) as typeof asRows) jobs.push({ row, window });
   }
   if (jobs.length === 0) return ok({ due: 0, measured: 0, holds: [] });
+  // Only the program now can measure. A receipt Scrip's first program wrote (closed on 15 Nov 2026)
+  // keeps the measurements it has; asking the new program to measure it could only be refused.
+  let live = jobs;
+  try {
+    const infos = await conn.getMultipleAccountsInfo(jobs.map((j) => new PublicKey(j.row.pda)), "confirmed");
+    live = jobs.filter((_, i) => infos[i]?.owner.equals(SCRIP_PROGRAM_ID) === true);
+  } catch {
+    // Unread: try them all, and let the chain refuse what it must.
+  }
+  if (live.length === 0) return ok({ due: 0, measured: 0, holds: [] });
 
   const signer = crankKeypair();
-  if (!signer.ok) return ok({ due: jobs.length, measured: 0, holds: [signer.why] });
+  if (!signer.ok) return ok({ due: live.length, measured: 0, holds: [signer.why] });
 
   const holds: string[] = [];
   let measured = 0;
-  for (const { row, window } of jobs.slice(0, limit)) {
+  for (const { row, window } of live.slice(0, limit)) {
     const asset = assetByMint(row.asset);
     if (!asset) {
       holds.push(`${row.pda.slice(0, 8)}…: asset not on the registry`);
@@ -82,5 +93,5 @@ export async function measureDue(
       holds.push(`${row.pda.slice(0, 8)}… (${window}d): ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  return ok({ due: jobs.length, measured, holds });
+  return ok({ due: live.length, measured, holds });
 }

@@ -1,6 +1,8 @@
 /**
- * YOUR SAVINGS, THE FIRST SCREEN — paper, one primary button, figures in tabular numerals.
- * Every value is a token. Green only for stock somebody else added.
+ * YOUR SAVINGS (The Slice, 1 December 2026): white ground, plum type, hard corners, 1.5 px lines.
+ * The header strip, the total in dollars, the last payment as its slab on a mist band, Arrived,
+ * and Yours: the wallet as a price table whose last column is filled plum and is yours.
+ * Every value is a token from tokens.css.
  */
 
 .sr-only {
@@ -15,318 +17,574 @@
   border: 0;
 }
 
+/* ── the page ──────────────────────────────────────────────────────── */
+.sp-home-page {
+  max-width: 1000px;
+}
+.sp-home-title {
+  margin: 0 0 var(--s-5);
+  font-size: var(--t-title);
+  line-height: 1.05;
+}
+.sp-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+}
+.sp-home > * {
+  min-width: 0;
+}
+.sp-home .sp-home {
+  gap: var(--s-5);
+}
+@media (min-width: 960px) {
+  .sp-home {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--s-7);
+    row-gap: var(--s-6);
+    align-items: start;
+  }
+  .sp-home > * {
+    grid-column: 1 / -1;
+  }
+  /* The total beside the last payment; Arrived beside Yours. Each pair is adjacent in the page. */
+  .sp-home > .sp-total:has(+ .sp-lastpay),
+  .sp-home > .sp-arrived:has(+ .sp-yours) {
+    grid-column: 1;
+  }
+  .sp-home > .sp-total + .sp-lastpay,
+  .sp-home > .sp-arrived + .sp-yours {
+    grid-column: 2;
+  }
+}
+.sp-home-why,
+.sp-home .sp-live-why {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 60ch;
+}
+.sp-home-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  padding: var(--s-4);
+  background: var(--mist);
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+.sp-home-fix p {
+  margin: 0;
+  flex: 1 1 260px;
+}
+.sp-home-fix-act {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.sp-home-foot {
+  display: grid;
+  gap: var(--s-5);
+  justify-items: start;
+  margin-top: var(--s-7);
+}
+.sp-home-foot > section {
+  width: 100%;
+}
+
+/* ── the header strip: "Saving 10% · Nasdaq 100 · Stop" ─────────────── */
+.sp-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
+  color: var(--plum);
+}
+.sp-strip-say {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-strip-say strong {
+  font-weight: 700;
+}
+.sp-page a.sp-strip-act {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 4px;
+}
+
+/* ── the total ─────────────────────────────────────────────────────── */
+.sp-total {
+  display: grid;
+  gap: var(--s-2);
+}
+.sp-total > h1 {
+  margin: 0;
+}
+.sp-total-fig {
+  margin: 0;
+  font-size: clamp(var(--t-figure), 11vw, var(--t-hero));
+  line-height: 1;
+  color: var(--plum);
+  overflow-wrap: anywhere;
+}
+.sp-total-words {
+  margin: 0;
+  font-size: var(--t-title);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: var(--track-figure);
+  line-height: 1.05;
+}
+.sp-total-note {
+  margin: 0;
+  font-size: var(--t-small);
+  line-height: 1.45;
+  color: var(--plum-soft);
+}
+.sp-total-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--s-4);
+  margin: 0;
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+
+/* ── the last payment: its slab, and what its slice became ──────────── */
+.sp-lastpay {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--gutter) var(--s-5);
+  margin-inline: calc(var(--gutter) * -1);
+  background: var(--mist);
+}
+@media (min-width: 960px) {
+  .sp-lastpay {
+    margin-inline: 0;
+    padding: var(--s-5);
+  }
+}
+.sp-lastpay > h2 {
+  margin: 0;
+}
+.sp-lastpay-row,
+.sp-page a.sp-lastpay-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+  gap: var(--s-4);
+  align-items: end;
+  color: var(--plum);
+  text-decoration: none;
+}
+.sp-lastpay-row .sp-slab {
+  max-width: 260px;
+}
+.sp-lastpay-say {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  min-width: 0;
+}
+.sp-lastpay-say p {
+  margin: 0;
+}
+.sp-lastpay-say .fig {
+  font-size: clamp(24px, 7vw, 32px);
+  line-height: 1;
+}
+.sp-lastpay-say .into {
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.sp-lastpay-say .added {
+  margin-top: var(--s-1);
+  padding: 3px 6px;
+  background: var(--blush);
+  font-size: var(--t-small);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* A receipt just arrived: its slice slides up the cut and locks. The one motion. */
+.sp-lastpay-row.is-printing .sp-slab polygon:nth-of-type(2) {
+  animation: sp-slice-up var(--slice-slide) var(--ease-slide) both;
+}
+.sp-lastpay-row.is-printing .sp-slab polygon:nth-of-type(3) {
+  animation: sp-slice-up-2 var(--slice-slide) var(--ease-slide) both;
+}
+@keyframes sp-slice-up {
+  from {
+    transform: translate(-3.2px, 16px);
+  }
+}
+@keyframes sp-slice-up-2 {
+  from {
+    transform: translate(-6.4px, 32px);
+  }
+}
+.sp-lastpay-try {
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  max-width: 52ch;
+}
+.sp-lastpay-addr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.sp-lastpay-addr .addr {
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+
+/* ── Arrived: dated arrivals, and one calm waiting line ─────────────── */
+.sp-arrived,
+.sp-saved-section {
+  display: grid;
+  gap: 0;
+}
+.sp-arrived-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-arrived-head h2 {
+  margin: 0;
+}
+.sp-page a.sp-arrived-all {
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-arrived-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-arrived-row,
+.sp-page a.sp-arrived-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: var(--s-3);
+  align-items: center;
+  min-height: 60px;
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+  color: var(--plum);
+  text-decoration: none;
+}
+.sp-page a.sp-arrived-row:hover {
+  background: var(--mist);
+  text-decoration: none;
+}
+.sp-arrived-row.is-printing {
+  background: var(--mist);
+}
+.sp-arrived-row .tile {
+  display: block;
+  width: 36px;
+  height: 36px;
+  color: var(--plum);
+}
+/* What somebody else added: a Blush slice, leaning the one way everything leans. */
+.sp-arrived-row .tile .blush {
+  display: block;
+  width: 36px;
+  height: 36px;
+  background: var(--blush);
+  clip-path: polygon(20% 0, 100% 0, 80% 100%, 0 100%);
+}
+.sp-arrived-row .what {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.sp-arrived-row .what strong {
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sp-arrived-row .sub {
+  font-size: var(--t-small);
+  line-height: 1.35;
+  color: var(--plum-soft);
+}
+.sp-arrived-row .when {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+  white-space: nowrap;
+}
+.sp-arrived-empty {
+  margin: 0;
+  padding: var(--s-4) 0;
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 48ch;
+}
+
+/* ── Yours: the wallet as a price table ─────────────────────────────── */
+.sp-yours {
+  display: grid;
+}
+.sp-yours-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-yours-head h2 {
+  margin: 0;
+}
+.sp-yours-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-yours-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(108px, auto);
+  gap: var(--s-3);
+  align-items: stretch;
+  min-height: 68px;
+  border-bottom: var(--rule) solid var(--line);
+}
+.sp-yours-row .sp-logo {
+  align-self: center;
+}
+.sp-yours-row .nm {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+.sp-yours-row .nm strong {
+  font-size: var(--t-row);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-yours-row .px {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+  white-space: nowrap;
+}
+/* The filled cell: your dollars, the units small beneath. */
+.sp-yours-row .cell {
+  display: grid;
+  align-content: center;
+  justify-items: end;
+  gap: 2px;
+  padding: var(--s-2) var(--s-3);
+  background: var(--plum);
+  color: var(--white);
+  /* the row's line runs under the name, not under the cell */
+  margin-bottom: calc(var(--rule) * -1);
+  border-bottom: var(--rule) solid var(--white);
+}
+.sp-yours-row .cell strong {
+  font-size: var(--t-row);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.sp-yours-row .cell .u {
+  font-size: var(--t-label);
+  color: var(--on-plum-soft);
+  white-space: nowrap;
+}
+.sp-yours-foot {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+.sp-page .sp-yours-foot a,
+.sp-page .sp-next a:not(.sp-cutbtn):not(.sp-action) {
+  color: var(--plum);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── the next step: one row, one action ─────────────────────────────── */
+.sp-next {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--mist);
+}
+.sp-next > .sp-label {
+  margin: 0;
+}
+.sp-next-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4) var(--s-6);
+}
+.sp-next-row > div:first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.sp-next .t {
+  margin: 0;
+  font-size: var(--t-row);
+  font-weight: 700;
+}
+.sp-next .p {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 56ch;
+}
+
+/* ── folded: limits, links, the rest ────────────────────────────────── */
+.sp-fold {
+  border-top: var(--rule) solid var(--plum);
+  border-bottom: var(--rule) solid var(--line);
+}
+.sp-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  font-size: var(--t-body);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.sp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.sp-fold > summary::after {
+  content: "+";
+  font-size: 20px;
+  font-weight: 500;
+}
+.sp-fold[open] > summary::after {
+  content: "−";
+}
+.sp-fold-body {
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  display: grid;
+  gap: var(--s-6);
+  padding: var(--s-3) 0 var(--s-6);
+}
+.sp-fold.is-inline {
+  border: 0;
+}
+.sp-fold.is-inline > summary {
+  display: inline-flex;
+  gap: var(--s-2);
+  min-height: 44px;
+  font-size: var(--t-small);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sp-fold.is-inline > summary::after {
+  content: none;
+}
+.sp-fold.is-inline > p {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-small);
+  line-height: 1.55;
+  color: var(--plum-soft);
+  max-width: 60ch;
+}
+
 /* ── signed out ────────────────────────────────────────────────────── */
 .sp-signin {
   display: grid;
   gap: var(--s-5);
-  max-width: var(--measure-wide);
+  margin-top: var(--s-6);
 }
 @media (min-width: 900px) {
   .sp-signin {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
+    gap: var(--s-7);
   }
-}
-.sp-signin-card,
-.sp-signin-inside {
-  padding: var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
 }
 .sp-signin-card {
   display: grid;
   gap: var(--s-4);
-  box-shadow: var(--shadow-sheet);
+  padding: var(--s-5);
+  background: var(--mist);
+}
+.sp-signin-card > .sp-label,
+.sp-signin-inside > .sp-label {
+  margin: 0;
 }
 .sp-signin-lead {
   margin: 0;
-  font-size: var(--fs-body);
-  line-height: 1.6;
-  color: var(--ink);
-}
-.sp-signin-new {
-  margin: 0;
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.sp-signin-new a,
-.sp-steps .p a {
-  color: var(--accent);
-  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  max-width: 44ch;
 }
 .sp-signin-inside {
-  background: transparent;
+  display: grid;
 }
-.sp-signin-k {
-  margin: 0 0 var(--s-4);
-  font-weight: 600;
+.sp-signin-inside > .sp-label {
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
 }
 .sp-signin-inside ul {
   display: grid;
-  gap: var(--s-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .sp-signin-inside li {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  gap: var(--s-3);
-  align-items: start;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
-}
-.sp-signin-inside li svg {
-  margin-top: 3px;
-  color: var(--accent);
+  gap: 2px;
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
 }
 .sp-signin-inside strong {
-  display: block;
-  color: var(--ink);
-  font-weight: 600;
-}
-@media (max-width: 720px) {
-  .sp-signin-card,
-  .sp-signin-inside {
-    padding: var(--s-5);
-  }
-}
-
-/* ── what you own ──────────────────────────────────────────────────── */
-.sp-sv {
-  margin: 0 0 var(--s-5);
-  padding: var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sheet);
-}
-.sp-sv-empty {
-  margin: 0;
-  color: var(--ink-muted);
-}
-.sp-sv-sum {
-  display: grid;
-  gap: var(--s-5);
-  padding-bottom: var(--s-5);
-  border-bottom: 1px solid var(--border);
-}
-@media (min-width: 760px) {
-  .sp-sv-sum {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-}
-.sp-sv-k {
-  margin: 0;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-.sp-sv-big {
-  margin: var(--s-1) 0 var(--s-2);
-  font-size: var(--fs-h1);
-  line-height: 1.05;
-  letter-spacing: var(--tracking-h1);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.sp-sv-sum.is-flat {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.sp-sv-big.is-quiet {
-  color: var(--ink-muted);
-}
-.sp-sv-note {
-  margin: 0;
-  max-width: 46ch;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-.sp-sv-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-5);
-  margin: 0;
-}
-.sp-sv-facts dt {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.sp-sv-facts dd {
-  margin: var(--s-1) 0 0;
-  font-size: 1.375rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.sp-sv-facts dd.is-added {
-  color: var(--ok);
-}
-.sp-sv-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sp-sv-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: var(--s-4);
-  align-items: center;
-  padding: var(--s-4) 0;
-  border-bottom: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-.sp-sv-list li:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.sp-sv-list .nm {
-  font-weight: 600;
-  min-width: 0;
-}
-.sp-sv-list .tk {
-  display: block;
-  font-weight: 400;
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
-}
-.sp-sv-list .u {
-  color: var(--ink-muted);
-}
-.sp-sv-list .v {
-  min-width: 72px;
-  text-align: right;
-  font-weight: 600;
-}
-@media (max-width: 720px) {
-  .sp-sv {
-    padding: var(--s-5);
-  }
-  .sp-sv-list li {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: var(--s-3);
-    row-gap: 0;
-  }
-  .sp-sv-list .sp-logo {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  .sp-sv-list .nm {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .sp-sv-list .u {
-    grid-column: 2;
-    grid-row: 2;
-    font-size: var(--fs-small);
-  }
-  .sp-sv-list .v {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-}
-
-/* ── your first steps ──────────────────────────────────────────────── */
-.sp-steps {
-  margin: 0 0 var(--s-6);
-  padding: var(--s-5) var(--s-6) var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-}
-.sp-steps-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-3);
-  margin-bottom: var(--s-4);
-}
-.sp-steps-head h2 {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-.sp-steps-head span {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-.sp-steps ol {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sp-steps li {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: var(--s-4);
-  padding: var(--s-4) 0;
-  border-top: 1px solid var(--border);
-}
-.sp-steps li:first-child {
-  border-top: 0;
-}
-.sp-steps .mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border-strong);
-  color: var(--ink-muted);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.sp-steps li.is-now .mark {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-.sp-steps li.is-done .mark {
-  background: var(--accent-soft);
-  border-color: var(--accent-soft);
-  color: var(--accent);
-}
-.sp-steps .t {
-  margin: 4px 0 var(--s-1);
-  font-weight: 600;
-}
-.sp-steps li.is-later .t,
-.sp-steps li.is-later .p {
-  color: var(--ink-faint);
-}
-.sp-steps .p {
-  margin: 0;
-  max-width: 62ch;
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-.sp-steps .act {
-  margin-top: var(--s-4);
-}
-@media (max-width: 720px) {
-  .sp-steps {
-    padding: var(--s-4) var(--s-5) var(--s-5);
-  }
-  .sp-steps li {
-    gap: var(--s-3);
-  }
-  .sp-steps .act .sp-action {
-    width: 100%;
-    justify-content: center;
-  }
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
 }
 
 /* ── save now, inside the app ──────────────────────────────────────── */
@@ -344,9 +602,7 @@
 .sp-app-save-card {
   padding: var(--s-6);
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sheet);
+  border: var(--rule) solid var(--plum);
 }
 .sp-app-save-side {
   padding: var(--s-2) 0;
@@ -378,53 +634,78 @@
   }
 }
 
-/* More ways stock reaches you: three doors under your savings, quiet, one tap each. */
+/* ── more ways stock reaches you: three ruled rows ──────────────────── */
 .sp-more-ways {
-  margin: var(--s-8) 0 0;
-  padding-top: var(--s-5);
-  border-top: 1px solid var(--border);
+  display: grid;
 }
 .sp-more-ways h2 {
-  margin: 0 0 var(--s-4);
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--ink);
+  margin: 0;
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
 }
-.sp-more-ways .grid {
+.sp-more-ways ul {
   display: grid;
-  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-@media (min-width: 760px) {
-  .sp-more-ways .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.sp-more-ways .way {
-  display: grid;
-  gap: var(--s-1);
-  padding: var(--s-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: var(--ink);
+.sp-more-ways .way,
+.sp-page .sp-more-ways a.way {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 64px;
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+  color: var(--plum);
   text-decoration: none;
 }
-.sp-more-ways .way:hover {
-  border-color: var(--accent);
-  text-decoration: none;
+.sp-page .sp-more-ways a.way:hover {
+  background: var(--mist);
 }
-.sp-more-ways .way:hover .t {
-  color: var(--accent);
-}
-.sp-more-ways .way:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.sp-more-ways .way > span:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 .sp-more-ways .t {
-  font-weight: 600;
+  font-size: var(--t-row);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
 }
 .sp-more-ways .p {
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-more-ways .go {
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* The start, wherever Your savings shows it, keeps a card's width: stretched across a computer its
+   payment slab grew to a poster. Signed out on a computer, the start and the way in sit side by side. */
+.sp-start-panel {
+  max-width: 560px;
+}
+@media (min-width: 1080px) {
+  .sp-home-page:has(> .sp-start-panel) {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    column-gap: var(--s-7);
+    align-items: start;
+  }
+  .sp-home-page:has(> .sp-start-panel) > .sp-home-title {
+    grid-column: 1 / -1;
+  }
+}
+/* Beside the start, the way in is one column: its own two-column layout would squeeze. */
+@media (min-width: 1080px) {
+  .sp-home-page:has(> .sp-start-panel) > .sp-signin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-6);
+    max-width: 440px;
+  }
 }

@@ -1,5 +1,6 @@
 import { ComputeBudgetProgram, PublicKey, Transaction } from "@solana/web3.js";
 import { type NextRequest, NextResponse } from "next/server";
+import { MAINNET_PAUSED, PAUSED_ERROR } from "@/lib/paused";
 import { assetByMint, defaultAsset } from "@/lib/assets/registry";
 import { loadBook, usdcMintFor } from "@/lib/book/read-book";
 import { validateSlug } from "@/lib/handle";
@@ -64,6 +65,9 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as Body;
   } catch {
     return NextResponse.json({ error: "That request could not be read." }, { status: 400 });
+  }
+  if (MAINNET_PAUSED && !["pause", "disable", "withdraw", "close"].includes(body.action ?? "")) {
+    return NextResponse.json({ error: PAUSED_ERROR }, { status: 503 });
   }
   const ownerKey = new PublicKey(owner);
   const view = await loadBook(owner);

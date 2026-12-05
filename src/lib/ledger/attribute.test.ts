@@ -38,7 +38,7 @@ function conn(txs: Fake[]) {
               { accountIndex: 1, mint: USDC_MINT, owner: payer.toBase58(), uiTokenAmount: bal(t.fromPayer ? 500_000_000n - t.ownerDelta : 500_000_000n) },
             ],
           },
-          transaction: { message: { getAccountKeys: () => ({ length: keys.length, get: (i: number) => keys[i] }) } },
+          transaction: { signatures: [sig], message: { getAccountKeys: () => ({ length: keys.length, get: (i: number) => keys[i] }) } },
         };
       }),
   } as never;

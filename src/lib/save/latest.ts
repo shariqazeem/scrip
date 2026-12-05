@@ -4,7 +4,6 @@ import { desc, eq } from "drizzle-orm";
 import { assetByMint } from "@/lib/assets/registry";
 import { db } from "@/lib/db";
 import { receipts, saves } from "@/lib/db/schema";
-import { short } from "@/lib/format";
 import { matchesFor } from "@/lib/plan/matches";
 import { landedToStock } from "@/lib/receipt/figures";
 import { startedWith } from "@/lib/start/memo";
@@ -133,7 +132,7 @@ export async function frontReceipt(): Promise<FrontReceipt | null> {
     ticker: stock?.ticker ?? asset.symbol,
     settledUnix: sweep.settledUnix,
     tag: walletTag(sweep.recipient),
-    match: m ? { by: m.sponsorHandle ? `@${m.sponsorHandle}` : short(m.sponsor), usdc: m.usdc, amountRaw: m.amountRaw } : null,
+    match: m ? { by: m.by, usdc: m.usdc, amountRaw: m.amountRaw } : null,
     seconds: landedToStock(sweep.settledUnix, arrivalsOf(sweep.attributedJson)),
     atStart: startedWith(sweep.attributedJson),
   };

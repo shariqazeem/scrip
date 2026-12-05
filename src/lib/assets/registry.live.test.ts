@@ -20,7 +20,7 @@ import {
 } from "@solana/spl-token";
 import { describe, expect, it } from "vitest";
 import { parsePriceAccount } from "@/lib/pyth/price";
-import { ASSETS, PYTH_RECEIVER } from "./registry";
+import { ASSETS, PYTH_RECEIVERS } from "./registry";
 
 const LIVE = process.env.REGISTRY_LIVE === "1";
 const RPC = process.env.MAINNET_RPC || "https://api.mainnet-beta.solana.com";
@@ -54,14 +54,14 @@ describe.skipIf(!LIVE)("every registry row matches its mint on mainnet", () => {
     });
   }, 60_000);
 
-  it("every pinned price account is owned by the receiver and carries its feed", async () => {
+  it("every pinned price account is owned by a Pyth receiver and carries its feed", async () => {
     const pinned = ASSETS.flatMap((a) => [a.feedRaw, a.feedAdjusted]).filter((f): f is NonNullable<typeof f> => !!f && !!f.account);
     const infos = await conn.getMultipleAccountsInfo(pinned.map((f) => new PublicKey(f.account)), "confirmed");
     pinned.forEach((f, i) => {
       const info = infos[i];
       expect(info, `${f.label} exists`).toBeTruthy();
       if (!info) return;
-      expect(info.owner.toBase58(), `${f.label} owner`).toBe(PYTH_RECEIVER);
+      expect(PYTH_RECEIVERS as readonly string[], `${f.label} owner`).toContain(info.owner.toBase58());
       const p = parsePriceAccount(info.data);
       expect(p.ok && p.value.feedId, `${f.label} feed id`).toBe(f.feedId);
     });

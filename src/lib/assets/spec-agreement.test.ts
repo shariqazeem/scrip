@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ASSETS, DEVNET_FEEDS, PYTH_RECEIVER, USDC_MINT, ruleAssets } from "./registry";
+import { ASSETS, DEVNET_FEEDS, PYTH_RECEIVER, PYTH_RECEIVER_COMPAT, PYTH_RECEIVERS, USDC_MINT, ruleAssets } from "./registry";
 
 /**
  * TWO LISTS THAT DRIFT: the program compiles the registry in (`registry.rs`); the app reads
@@ -67,8 +67,10 @@ describe("the TypeScript registry and the program's agree", () => {
     expect(rustFeed("FEED_USDC_USD")).toBe(DEVNET_FEEDS.adjusted.feedId);
   });
 
-  it("the Pyth receiver is the same program", () => {
+  it("the Pyth receivers are the same two programs", () => {
     expect(pythRs).toContain(`Pubkey::from_str_const("${PYTH_RECEIVER}")`);
+    expect(pythRs).toContain(`Pubkey::from_str_const("${PYTH_RECEIVER_COMPAT}")`);
+    expect(PYTH_RECEIVERS).toEqual([PYTH_RECEIVER, PYTH_RECEIVER_COMPAT]);
   });
 
   it("the pay-in asset is not a rule asset", () => {

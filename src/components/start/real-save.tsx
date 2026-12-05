@@ -1,84 +1,78 @@
 import Link from "next/link";
-import { ArrowDownLeft, Plus, Repeat2 } from "lucide-react";
+import { Slab } from "@/components/brand/slab";
 import { StockLogo } from "@/components/stock/stock-logo";
-import { bps, unitsFromRaw, usdc } from "@/lib/format";
+import { bps, short, stampUTC, unitsFromRaw, usdc } from "@/lib/format";
 import { describeSeconds } from "@/lib/receipt/figures";
+import { stockByMint } from "@/lib/save/catalogue";
 import type { FrontReceipt } from "@/lib/save/latest";
+import { Strip } from "./strip";
 import "./real-save.css";
 
 /**
- * A REAL AUTOMATIC SAVE, AS A WALLET SHOWS IT — the front door's picture of the product.
+ * A REAL RECEIPT, ON THE FRONT DOOR — read from Solana mainnet (`frontReceipt`), never a sample.
  *
- * Read from a receipt on Solana mainnet (`frontReceipt`): the payment that landed, the slice the
- * rule took, the stock that arrived in the same wallet and how many seconds later, and a
- * sponsor's match when there was one. Each line enters in the order it happened on chain, once;
- * with reduced motion they are simply there. Every figure is the receipt's own, linked to it,
- * and a receipt to the team's own wallet says so.
+ * Left, what it became: the stock's logo and the dollars, "of Nasdaq 100", the units small. Right,
+ * the payment as its own slab, cut at the rate it was saved at, with a sponsor's slice in blush
+ * when a Plan added to it, and the three facts: Paid in · Slice · Later. Every figure is the
+ * receipt's own and the whole band opens it. A receipt to the team's own wallet says so.
+ *
+ * A save made by hand has no payment and no rate, so it draws no slab: only what was saved.
  */
 export function RealSave({ r }: { r: FrontReceipt }) {
-  const rate = bps(r.rateBps ?? 0);
-  const units = unitsFromRaw(r.amountRaw, r.decimals);
-  const lines = [
-    {
-      icon: <ArrowDownLeft size={18} strokeWidth={2} aria-hidden />,
-      logo: false,
-      what: r.atStart ? "Saving turned on" : "A payment lands",
-      sub: r.atStart ? "the last payment, already in the wallet" : "USDC, sent the way it always is",
-      amount: `+${usdc(r.basisUsdc ?? 0n)}`,
-      tone: "",
-    },
-    {
-      icon: <Repeat2 size={18} strokeWidth={2} aria-hidden />,
-      logo: false,
-      what: `Scrip saves ${rate}`,
-      sub: r.seconds !== null ? `by itself, ${describeSeconds(r.seconds)} later` : "by itself",
-      amount: `−${usdc(r.paidUsdc)}`,
-      tone: "",
-    },
-    {
-      icon: <StockLogo mint={r.mint} size={36} eager />,
-      logo: true,
-      what: r.name,
-      sub: "in the same wallet, at a price Pyth verified",
-      amount: `+${units}`,
-      tone: "is-ok",
-    },
-    ...(r.match
-      ? [
-          {
-            icon: <Plus size={18} strokeWidth={2} aria-hidden />,
-            logo: false,
-            what: `Added by ${r.match.by}`,
-            sub: "a sponsor's Plan, matching the save",
-            amount: `+${unitsFromRaw(r.match.amountRaw, r.decimals)}`,
-            tone: "is-ok",
-          },
-        ]
-      : []),
-  ];
+  const symbol = stockByMint(r.mint)?.symbol ?? r.ticker;
+  const auto = r.kind === "sweep" && r.basisUsdc !== null && r.basisUsdc > 0n && r.rateBps !== null && r.rateBps > 0;
+  const paidIn = auto ? Number(r.basisUsdc) / 1e6 : 0;
   return (
-    <figure className="sp-real" aria-label="A real automatic save on Solana mainnet">
-      <div className="sp-real-head">
-        <span className="dot" aria-hidden />
-        <span>Your wallet, as it happens</span>
-        {r.tag ? <span className="tag">Scrip {r.tag}</span> : null}
-      </div>
-      <ol className="sp-real-lines">
-        {lines.map((l, i) => (
-          <li key={l.what} className={`sp-real-line ${l.tone}`} style={{ ["--i" as string]: i }}>
-            <span className={`ic${l.logo ? " is-logo" : ""}`}>{l.icon}</span>
-            <span className="what">
-              <span className="t">{l.what}</span>
-              <span className="s">{l.sub}</span>
+    <section className="sp-real" aria-label="A real receipt on Solana mainnet">
+      <div className="sp-real-in">
+        <div className="sp-real-what">
+          <p className="sp-real-head">
+            <span className="sp-label">A real receipt</span>
+            {r.tag ? <span className="sp-stamp is-solid">Scrip {r.tag}</span> : null}
+          </p>
+          <Link href={`/receipt/${r.sig}`} className="sp-real-fig">
+            <StockLogo mint={r.mint} size={112} eager />
+            <span className="txt">
+              <span className="amt">{usdc(r.paidUsdc)}</span>
+              <span className="of">of {r.name}</span>
             </span>
-            <span className="amt">{l.amount}</span>
-          </li>
-        ))}
-      </ol>
-      <figcaption className="sp-real-foot">
-        <span>A real automatic save on Solana mainnet.</span>
-        <Link href={`/receipt/${r.sig}`}>Open its receipt</Link>
-      </figcaption>
-    </figure>
+          </Link>
+          <p className="sp-real-small">
+            {unitsFromRaw(r.amountRaw, r.decimals)} {symbol} · {stampUTC(r.settledUnix)} ·{" "}
+            <Link href={`/receipt/${r.sig}`}>scrip.work/receipt/{short(r.sig)}</Link>
+          </p>
+        </div>
+        {auto ? (
+          <div className="sp-real-how">
+            <div className="sp-real-slab" aria-hidden>
+              <Slab
+                record={{
+                  id: r.sig,
+                  paidUsd: paidIn,
+                  rate: (r.rateBps ?? 0) / 10_000,
+                  added: r.match ? { usd: Number(r.match.usdc) / 1e6, by: r.match.by } : null,
+                }}
+                width={520}
+                height={160}
+              />
+            </div>
+            <Strip
+              paid={usdc(r.basisUsdc ?? 0n)}
+              slice={bps(r.rateBps ?? 0)}
+              later={r.seconds !== null ? describeSeconds(r.seconds) : null}
+              laterNote={r.atStart ? "after saving was turned on" : "after the payment landed"}
+            />
+            {r.match ? (
+              <p className="sp-real-added">
+                + {usdc(r.match.usdc)} Added by {r.match.by}
+                <span className="u">
+                  {unitsFromRaw(r.match.amountRaw, r.decimals)} {symbol}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }

@@ -1,354 +1,403 @@
 /**
- * receipt.css — the named arrival, as a document.
+ * receipt.css — the receipt, the thing people share.
  *
- * Print-like, unshelled, one column. Usually opened by somebody who has never heard of
- * Scrip, sent to them to prove one payment happened. The stub is the hero; the sheets
- * beneath say what arrived and where it is anchored. Ships no client JavaScript except the
- * copy button.
+ * Unshelled, white, hard-cornered. The dollars and the stock lead in the wide face; the payment's
+ * own slab is drawn beneath by the slice rule; three facts sit in a strip; then ruled rows, one
+ * disclosure line, Share (the mark-shaped button) and "See the proof", which folds every machine
+ * fact. One column on a phone, two at a desk. Every value is a token.
  */
 
 .sp-receipt {
-  --line: var(--border);
-  --line-strong: var(--border-strong);
   min-height: 100vh;
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--paper);
+  color: var(--plum);
   display: flex;
   justify-content: center;
-  padding: var(--s-7) var(--s-5) var(--s-10);
+  padding: var(--s-5) var(--gutter) var(--s-9);
 }
 .sp-receipt-col {
   width: 100%;
-  max-width: 640px;
+  max-width: 1040px;
 }
 .sp-receipt a {
-  color: var(--accent);
-  text-decoration: none;
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sp-receipt a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.sp-receipt a:focus-visible,
+.sp-receipt summary:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
 }
 .sp-receipt .mono {
-  font-family: var(--font-mono);
-  letter-spacing: var(--tracking-mono);
+  font-family: var(--font-code);
+  font-size: var(--t-small);
 }
 
-/* ── head ────────────────────────────────────────────────────────────────── */
+/* ── the header: the lockup, the wallet's tag, your savings ─────────────── */
 .sp-receipt-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
-  margin-bottom: var(--s-7);
+  padding-bottom: var(--s-4);
+  margin-bottom: var(--s-6);
+  border-bottom: var(--rule) solid var(--plum);
 }
 .sp-receipt a.sp-receipt-brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.sp-receipt-kicker {
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
+  min-height: 44px;
+  text-decoration: none;
 }
 .sp-receipt-top-right {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-4);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s-2) var(--s-4);
+}
+.sp-receipt-top-right .sp-stamp {
+  font-size: 11px;
+  padding: 6px 8px 5px;
 }
 .sp-receipt a.sp-receipt-mine {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 var(--s-4);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  text-decoration: none;
+  min-height: 44px;
+  font-size: var(--t-body);
+  font-weight: 700;
 }
-.sp-receipt a.sp-receipt-mine:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+
+/* ── the two halves ─────────────────────────────────────────────────────── */
+.sp-rc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-5);
+  max-width: 480px;
+  margin: 0 auto;
 }
-@media print {
-  .sp-receipt a.sp-receipt-mine {
-    display: none;
+@media (min-width: 960px) {
+  .sp-rc {
+    max-width: none;
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    gap: var(--s-8);
+    align-items: start;
+  }
+  .sp-rc-b {
+    padding-top: var(--s-2);
   }
 }
 
-/* the stub sits centred, full width of the column */
-.sp-receipt-stub {
+/* ── the headline: the logo tile, the dollars, the stock ────────────────── */
+.sp-rc-figure {
   display: flex;
-  justify-content: center;
-  margin-bottom: var(--s-6);
+  align-items: center;
+  gap: var(--s-4);
 }
-.sp-receipt-stub .stub {
-  max-width: 480px;
+.sp-rc-figure .sp-logo {
+  flex: none;
+  border-radius: 0;
+}
+.sp-rc-figure h1 {
+  margin: 0;
+  display: grid;
+  min-width: 0;
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+}
+.sp-rc-figure .d {
+  font-size: clamp(44px, 14vw, var(--t-hero));
+  line-height: 0.95;
+  letter-spacing: var(--track-figure);
+  overflow-wrap: anywhere;
+}
+.sp-rc-figure .of {
+  font-size: clamp(18px, 5.6vw, 24px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+.sp-rc-small {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
 }
 
-/* ── sheets ──────────────────────────────────────────────────────────────── */
-.sp-receipt-sheet {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  margin-top: var(--s-5);
+/* ── the payment's own slab ─────────────────────────────────────────────── */
+.sp-rc-slab {
+  margin: var(--s-5) 0 var(--s-3);
 }
-.sp-receipt-sheet-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding: var(--s-4) var(--s-5);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-small);
+.sp-rc-slab .stub-whole {
+  max-width: none;
+}
+/* Arriving on the page: the slice slides up the cut and locks. Then stillness. */
+.sp-rc-slab .sp-slab polygon:not(:first-of-type) {
+  animation: sp-rc-slide var(--slice-slide) var(--ease-slide) var(--cut-drop) both;
+}
+@keyframes sp-rc-slide {
+  from {
+    transform: translate(-6px, 29px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-rc-slab .sp-slab polygon {
+    animation: none;
+  }
+}
+
+/* ── PAID IN · SLICE · LATER ────────────────────────────────────────────── */
+.sp-rc-strip {
+  display: grid;
+  border: var(--rule) solid var(--plum);
+  /* The three figures share one size, set by the strip's width, so "$5.41" never breaks and no cell shouts. */
+  container-type: inline-size;
+}
+.sp-rc-strip > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--s-3);
+  border-left: var(--rule) solid var(--plum);
+}
+.sp-rc-strip > div:first-child {
+  border-left: 0;
+}
+.sp-rc-strip > .is-cut {
+  background: var(--cut);
+}
+.sp-rc-strip .sp-label {
+  color: var(--plum);
+}
+.sp-rc-strip .v {
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: var(--track-figure);
+  font-size: min(28px, 6.4cqi);
+  line-height: 1.05;
+  overflow-wrap: normal;
+}
+.sp-rc-strip .n {
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
-.sp-receipt-sheet-head span:last-child {
-  font-weight: 400;
-  color: var(--ink-faint);
-  font-size: var(--fs-caption);
+
+/* ── ruled rows ─────────────────────────────────────────────────────────── */
+.sp-rc-rows {
+  margin: 0;
 }
-.sp-receipt-row {
+.sp-rc-rows > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-4);
-  padding: var(--s-3) var(--s-5);
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-small);
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+  font-size: var(--t-body);
+  line-height: 1.4;
 }
-.sp-receipt-row:first-of-type {
-  border-top: 0;
+.sp-rc-rows dt {
+  color: var(--plum-soft);
+  flex: none;
+  max-width: 50%;
 }
-.sp-receipt-row .k {
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-.sp-receipt-row .v {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  letter-spacing: var(--tracking-mono);
+.sp-rc-rows dd {
+  margin: 0;
+  min-width: 0;
+  font-weight: 700;
   text-align: right;
   overflow-wrap: anywhere;
 }
-.sp-receipt-asset {
-  padding: var(--s-4) var(--s-5);
-  display: grid;
-  gap: var(--s-3);
+.sp-rc-rows dd.is-muted {
+  font-weight: 500;
+  color: var(--plum-soft);
 }
-.sp-receipt-asset-id {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  min-width: 0;
+/* Stock someone else added is money received: green, with its plus sign. */
+.sp-rc-rows dd.is-ok,
+.sp-rc-rows dd.is-ok a {
+  color: var(--up);
 }
-.sp-receipt-asset-name {
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-.sp-receipt-asset-issuer {
-  font-size: var(--fs-caption);
-  color: var(--ink-muted);
-}
-.sp-receipt-asset-disclosure {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
+.sp-rc-rows dd.is-code {
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  font-weight: 500;
 }
 .sp-receipt-watch {
-  margin: var(--s-4) 0 0;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
+  font-weight: 500;
+  color: var(--plum-soft);
 }
-.sp-receipt-actions {
+
+.sp-rc-disclosure {
+  margin: var(--s-4) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+
+/* ── Share, and See the proof ───────────────────────────────────────────── */
+.sp-rc-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-3);
-  margin-top: var(--s-5);
+  align-items: flex-start;
+  gap: var(--s-4) var(--s-5);
+  margin-top: var(--s-7);
 }
-
-/* ── foot ────────────────────────────────────────────────────────────────── */
-.sp-receipt-foot {
-  margin-top: var(--s-6);
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--ink-faint);
+.sp-rc-actions .sp-cutbtn {
+  min-width: min(100%, 220px);
 }
-.sp-receipt-foot strong {
-  color: var(--ink-muted);
+.sp-rc-actions .sp-cutbtn .sp-cut-slab {
+  flex: 1 1 auto;
+}
+.sp-rc-proof {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.sp-rc-proof[open] {
+  flex-basis: 100%;
+}
+.sp-rc-proof summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 60px;
+  font-size: var(--t-body);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  cursor: pointer;
+  list-style: none;
+}
+.sp-rc-proof summary::-webkit-details-marker {
+  display: none;
+}
+.sp-rc-rows.is-proof {
+  border-top: var(--rule) solid var(--plum);
+}
+.sp-rc-rows.is-proof > div {
+  font-size: var(--t-small);
+  padding: 10px 0;
+}
+.sp-rc-rows.is-proof dd {
   font-weight: 600;
 }
+@media (max-width: 520px) {
+  .sp-rc-rows.is-proof > div {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sp-rc-rows.is-proof dt {
+    max-width: none;
+  }
+  .sp-rc-rows.is-proof dd {
+    text-align: left;
+  }
+}
+.sp-rc-next {
+  margin: var(--s-4) 0 0;
+  font-size: var(--t-body);
+  font-weight: 700;
+}
+.sp-rc-next a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 
-/* ── held ────────────────────────────────────────────────────────────────── */
+/* ── foot: where the page comes from ────────────────────────────────────── */
+.sp-receipt-foot {
+  margin: var(--s-4) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.55;
+  color: var(--plum-soft);
+  max-width: 64ch;
+}
+.sp-receipt-foot strong {
+  color: var(--plum);
+  font-weight: 700;
+}
+
+/* ── settling, or nothing at this signature ─────────────────────────────── */
 .sp-receipt-held {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: var(--s-7) var(--s-5);
   display: grid;
   gap: var(--s-3);
   justify-items: start;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--s-5);
+  border: var(--rule) dashed var(--plum);
 }
 .sp-receipt-held p {
   margin: 0;
-  max-width: 48ch;
-  line-height: 1.6;
+  max-width: 44ch;
+  line-height: 1.5;
+}
+.sp-receipt-held strong {
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  font-size: var(--t-row);
 }
 .sp-receipt-held .why {
-  color: var(--ink-muted);
+  color: var(--plum-soft);
+}
+.sp-receipt-held-cut {
+  --h: 72px;
+  width: 100%;
+  max-width: 300px;
+  margin-bottom: var(--s-2);
+}
+.sp-receipt-held-cut .sp-cut-slice {
+  width: calc(10% + var(--h) * var(--lean));
+}
+.sp-receipt-held + .sp-receipt-foot {
+  max-width: 480px;
+  margin: var(--s-4) auto 0;
 }
 
-@media print {
-  .sp-receipt {
-    padding: 0;
-    min-height: auto;
-  }
-  .sp-receipt-sheet {
-    box-shadow: none;
-    break-inside: avoid;
-  }
-  .sp-receipt-actions {
-    display: none !important;
-  }
-}
-
-/* ── the two quiet actions under the stub ────────────────────────────────── */
-.sp-btn-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: 38px;
-  padding: 0 var(--s-4);
-  border-radius: var(--r-md);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink) !important;
-  font-family: inherit;
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none !important;
-  transition:
-    border-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
-}
-.sp-btn-link:hover {
-  border-color: var(--accent);
-  color: var(--accent) !important;
-}
-
-/* ── chips: a fact about a mint, on the receipt's own sheet ──────────────── */
-.sp-receipt .sp-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  margin-top: var(--s-3);
-}
-.sp-receipt .sp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: var(--bg);
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: var(--tracking-mono);
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-.sp-receipt .sp-chip.is-caution {
-  border-color: var(--warn-border);
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.sp-receipt .sp-chip.is-gold {
-  border-color: var(--gold-border);
-  background: var(--gold-soft);
-  color: var(--gold);
-}
-
-/* Settling: the receipt exists in a transaction that is seconds old. The dot breathes, in the
-   same --warn the register uses for money in motion, and stops under reduced motion. */
-.sp-receipt-settling {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-.sp-receipt-settling .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-pill);
-  background: var(--warn);
-  animation: sp-receipt-settling 1.6s var(--ease-out) infinite;
-}
-@keyframes sp-receipt-settling {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sp-receipt-settling .dot { animation: none; }
-}
-
-/* ── a save: the moment, the two asks, the proof drawer ───────────────────── */
-.sp-receipt-when {
-  margin: 0 0 var(--s-2);
-  text-align: center;
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.sp-receipt .sp-btn-link {
-  min-height: 44px;
-}
+/* ── a save made once: the two asks under the receipt ───────────────────── */
 .sp-receipt-asks {
   display: grid;
   gap: var(--s-3);
-  margin: var(--s-6) 0;
+  max-width: 480px;
+  margin: var(--s-7) auto 0;
 }
-.sp-receipt-asks.is-fresh {
-  animation: sp-receipt-asks-in var(--dur-3) var(--ease-out) both;
-  animation-delay: var(--dur-2);
-}
-@keyframes sp-receipt-asks-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+@media (min-width: 960px) {
+  .sp-receipt-asks {
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-5);
   }
 }
-.sp-receipt-ask {
+.sp-receipt .sp-receipt-ask {
   display: grid;
+  align-content: start;
   gap: var(--s-1);
-  padding: var(--s-4) var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  color: var(--ink) !important;
-  text-decoration: none !important;
+  padding: var(--s-4);
+  border: var(--rule) solid var(--plum);
+  color: var(--plum);
+  text-decoration: none;
 }
-.sp-receipt-ask.is-primary {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+.sp-receipt .sp-receipt-ask.is-primary {
+  background: var(--mist);
+}
+.sp-receipt a.sp-receipt-ask:hover {
+  background: var(--blush);
 }
 .sp-receipt-ask .t,
 .sp-receipt-ask-btn {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  color: var(--accent-strong);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  font-size: var(--t-row);
+  line-height: 1.2;
+  color: var(--plum);
 }
 .sp-receipt-ask-btn {
   justify-self: start;
@@ -356,49 +405,47 @@
   padding: 0;
   font-family: inherit;
   text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
   background: none;
   border: 0;
   cursor: pointer;
 }
 .sp-receipt-ask .p {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
   line-height: 1.5;
 }
-.sp-receipt-proof {
-  margin: 0 0 var(--s-6);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  overflow: hidden;
-}
-.sp-receipt-proof summary {
-  display: flex;
+
+/* ── a quiet outlined action (the copy button) ──────────────────────────── */
+.sp-btn-link {
+  display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 var(--s-5);
-  font-weight: 600;
+  gap: var(--s-2);
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: var(--rule) solid var(--plum);
+  background: var(--paper);
+  color: var(--plum) !important;
+  font-family: inherit;
+  font-size: var(--t-small);
+  font-weight: 700;
   cursor: pointer;
-  list-style-position: inside;
+  text-decoration: none !important;
 }
-.sp-receipt-proof .sp-receipt-row .v {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  letter-spacing: var(--tracking-mono);
-  overflow-wrap: anywhere;
+.sp-btn-link:hover {
+  background: var(--mist);
 }
-@media (max-width: 520px) {
-  .sp-receipt-proof .sp-receipt-row {
-    flex-direction: column;
-    gap: var(--s-1);
-  }
-  .sp-receipt-proof .sp-receipt-row .v {
-    text-align: left;
-  }
-}
+
 @media print {
-  .sp-receipt-asks {
-    display: none;
+  .sp-receipt {
+    padding: 0;
+    min-height: auto;
+  }
+  .sp-rc-actions .sp-cutbtn,
+  .sp-rc-next,
+  .sp-receipt-asks,
+  .sp-receipt a.sp-receipt-mine {
+    display: none !important;
   }
 }

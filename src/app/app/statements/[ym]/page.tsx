@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { PageFrame } from "@/components/app/page-frame";
 import { ConnectWallet, SignOut } from "@/components/auth/connect";
 import { PrintButton } from "@/components/app/print-button";
+import { Wordmark } from "@/components/brand/wordmark";
 import { monthLabel, statementsFor } from "@/lib/book/statements";
 import { bps, dateUTC, short, unitsFromRaw, usdc } from "@/lib/format";
+import { nameOf } from "@/lib/save/names";
 import { currentOwner } from "@/lib/session/server";
-import "@/components/org/org.css";
 import "./statement.css";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: `Statement, ${monthLabel(ym)}` };
 }
 
-/** ONE MONTH, AS THE STUB: what landed, what became stock, at what prices, held or not. Prints to a page. */
+const KIND: Record<string, string> = { sweep: "Automatic", pay: "Paid", gift: "Gift", vest: "Vested", grant: "Granted" };
+
+/** ONE MONTH, FROM RECEIPTS: what was paid in, what became stock, at what prices. Prints to one page. */
 export default async function StatementPage({ params }: Params) {
   const { ym } = await params;
   if (!/^\d{4}-\d{2}$/.test(ym)) notFound();
@@ -34,8 +37,8 @@ export default async function StatementPage({ params }: Params) {
   const s = (await statementsFor(owner)).find((x) => x.ym === ym);
   if (!s) {
     return (
-      <PageFrame eyebrow="Statement" title={monthLabel(ym)} sub="No receipt printed for this register in this month. A statement is arithmetic on receipts; with none, there is nothing to state." actions={<SignOut />}>
-        <p className="sp-register-empty">
+      <PageFrame eyebrow="Statement" title={monthLabel(ym)} sub="No receipt for this wallet in this month, so there is nothing to state." actions={<SignOut />}>
+        <p className="sp-statement-none">
           <Link href="/app/statements">Every month that has one</Link>
         </p>
       </PageFrame>
@@ -44,52 +47,50 @@ export default async function StatementPage({ params }: Params) {
   return (
     <PageFrame eyebrow="Statement" title="" actions={<><PrintButton /><SignOut /></>}>
       <article className="sp-statement">
-        <div className="stub-head">
-          <span className="settled">
-            <span className="dot" aria-hidden />
-            Statement, from receipts
-          </span>
-          <span>Scrip</span>
+        <div className="sp-statement-top">
+          <span className="sp-label">Statement · from receipts</span>
+          <Wordmark size={18} />
         </div>
-        <h1 className="sp-statement-h1">{s.label}</h1>
+        <h1 className="sp-statement-h1 sp-wide">{s.label}</h1>
         <p className="sp-statement-sub">
-          {dateUTC(s.fromUnix)} to {dateUTC(s.toUnix)} · register <span className="mono">{short(owner)}</span>
+          {dateUTC(s.fromUnix)} to {dateUTC(s.toUnix)} · wallet <span className="code">{short(owner)}</span>
         </p>
-        <hr className="stub-rule" />
-        <div className="sp-statement-facts">
+        <dl className="sp-statement-facts">
+          <div className="is-fig">
+            <dt className="sp-label">Became stock</dt>
+            <dd className="sp-wide">{usdc(s.becameUsdc)}</dd>
+          </div>
           {s.landedUsdc > 0n ? (
-            <p className="stub-row">
-              <span className="k">Landed under the rule</span>
-              <span className="v">{usdc(s.landedUsdc)}</span>
-            </p>
+            <div>
+              <dt className="sp-label">Paid in while saving</dt>
+              <dd>{usdc(s.landedUsdc)}</dd>
+            </div>
           ) : null}
-          <p className="stub-row">
-            <span className="k">Became stock</span>
-            <span className="v">{usdc(s.becameUsdc)}</span>
-          </p>
           {s.unitsByAsset.map((u) => (
-            <p key={u.asset} className="stub-row">
-              <span className="k">{u.symbol} received</span>
-              <span className="v">
-                {u.decimals !== null ? unitsFromRaw(u.amountRaw, u.decimals) : u.amountRaw.toString()} at about {u.amountRaw > 0n && u.decimals !== null ? usdc((u.paidUsdc * BigInt(10 ** u.decimals)) / u.amountRaw) : "—"} each
-              </span>
-            </p>
+            <div key={u.asset}>
+              <dt className="sp-label">{nameOf(u.symbol)}</dt>
+              <dd>
+                {u.decimals !== null ? unitsFromRaw(u.amountRaw, u.decimals) : u.amountRaw.toString()} {u.symbol}
+                <span className="at">
+                  {u.amountRaw > 0n && u.decimals !== null ? `about ${usdc((u.paidUsdc * BigInt(10 ** u.decimals)) / u.amountRaw)} per ${u.symbol}` : ""}
+                </span>
+              </dd>
+            </div>
           ))}
-          <p className="stub-row">
-            <span className="k">Receipts</span>
-            <span className="v">
-              {s.sweeps} swept, {s.payments} paid, {s.vests} vested
-            </span>
-          </p>
-        </div>
-        <hr className="stub-rule" />
+          <div>
+            <dt className="sp-label">Receipts</dt>
+            <dd>
+              {s.sweeps} automatic, {s.payments} paid, {s.vests} vested
+            </dd>
+          </div>
+        </dl>
         <table className="sp-statement-table">
           <thead>
             <tr>
-              <th>Settled</th>
+              <th>Date</th>
               <th>Kind</th>
-              <th className="num">Basis</th>
-              <th className="num">Rate</th>
+              <th className="num">Paid in</th>
+              <th className="num">Slice</th>
               <th className="num">Became</th>
               <th className="num">Units</th>
               <th>For</th>
@@ -100,16 +101,16 @@ export default async function StatementPage({ params }: Params) {
             {s.lines.map((l) => (
               <tr key={l.id}>
                 <td>{dateUTC(l.settledUnix)}</td>
-                <td>{l.kind}</td>
+                <td>{KIND[l.kind] ?? l.kind}</td>
                 <td className="num">{usdc(l.basisUsdc)}</td>
                 <td className="num">{l.kind === "sweep" ? bps(l.rateBps) : "—"}</td>
-                <td className="num">{usdc(l.paidUsdc)}</td>
+                <td className="num strong">{usdc(l.paidUsdc)}</td>
                 <td className="num">
                   {l.decimals !== null ? unitsFromRaw(l.amountRaw, l.decimals) : l.amountRaw.toString()} {l.symbol}
                 </td>
-                <td>{l.reason || (l.kind === "sweep" ? "the rule" : l.payer ? `from ${short(l.payer)}` : "")}</td>
+                <td>{l.reason || (l.kind === "sweep" ? "saved by itself" : l.payer ? `from ${short(l.payer)}` : "")}</td>
                 <td>
-                  <Link href={`/receipt/${l.sig}`} className="mono">
+                  <Link href={`/receipt/${l.sig}`} className="code">
                     {l.sig.slice(0, 8)}…
                   </Link>
                 </td>
@@ -117,7 +118,10 @@ export default async function StatementPage({ params }: Params) {
             ))}
           </tbody>
         </table>
-        <p className="stub-foot">Arithmetic on receipts that exist on chain. Prices are the receipts&rsquo; own. Nothing here is a projection, a yield, or advice. Still-held is measured at 7 and 30 days on each receipt.</p>
+        <p className="sp-statement-foot">
+          Arithmetic on receipts that exist on chain; prices are the receipts&rsquo; own. Nothing here is a projection or advice. Stocks go down as well as up. Whether
+          each save is still held is measured at 7 and 30 days on its receipt.
+        </p>
       </article>
     </PageFrame>
   );

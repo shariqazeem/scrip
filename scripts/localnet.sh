@@ -12,7 +12,7 @@ set -euo pipefail
 S="${SOLANA_BIN:-$HOME/.local/share/solana/install/active_release/bin}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LEDGER="${SCRIP_LEDGER:-/tmp/scrip-localnet}"
-PROGRAM_ID="Fbp8fBdCnT8Pv1g5vJ8brPZm1U4yWLtUsEtoac8A16gj"
+PROGRAM_ID="Scr4QA5bLbKtytKJ43Hf37E9wcU85CDoWYtzNzTN6YN"
 SO="$ROOT/anchor/target/deploy/scrip-devnet.so"
 KEY="$ROOT/anchor/.keys/deployer.json"
 RPC="http://127.0.0.1:8899"

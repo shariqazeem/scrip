@@ -13,6 +13,13 @@ import type { PickerStock } from "@/lib/save/catalogue";
  * the company first, then the ticker and the issuer in small type, and "Can save automatically"
  * on the eleven the chain can price.
  */
+/** The one rule for finding a stock: a company's name, the start of a ticker or symbol, or an issuer. */
+export function matchesStock(x: Pick<PickerStock, "name" | "ticker" | "symbol" | "issuer">, query: string): boolean {
+  const s = query.trim().toLowerCase();
+  if (!s) return true;
+  return x.name.toLowerCase().includes(s) || x.ticker.toLowerCase().startsWith(s) || x.symbol.toLowerCase().startsWith(s) || x.issuer.toLowerCase() === s;
+}
+
 export function StockSearch({
   open,
   stocks,
@@ -43,9 +50,7 @@ export function StockSearch({
   }, [open]);
 
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    if (!s) return stocks;
-    return stocks.filter((x) => x.name.toLowerCase().includes(s) || x.ticker.toLowerCase().startsWith(s) || x.symbol.toLowerCase().startsWith(s) || x.issuer.toLowerCase() === s);
+    return stocks.filter((x) => matchesStock(x, q));
   }, [q, stocks]);
 
   return (

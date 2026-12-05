@@ -1,13 +1,15 @@
 import { type Connection, PublicKey } from "@solana/web3.js";
-import type { PriceFeed } from "@/lib/assets/registry";
+import { type PriceFeed, PYTH_RECEIVERS } from "@/lib/assets/registry";
 import { type Outcome, held, ok } from "@/lib/outcome";
 import { type Price, parsePriceAccount } from "./price";
 
 /**
- * The Pyth receiver program on Solana. A price account is only a price if this program owns
- * it; anything else is 134 bytes somebody arranged to look like one.
+ * Pyth's two receiver programs on Solana (`PYTH_RECEIVERS` in the registry, `is_pyth_receiver` in
+ * the program). A price account is only a price if one of them owns it; anything else is 134 bytes
+ * somebody arranged to look like one.
  */
-export const PYTH_RECEIVER = new PublicKey("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ");
+export const PYTH_RECEIVER = new PublicKey(PYTH_RECEIVERS[0]);
+const RECEIVERS = PYTH_RECEIVERS.map((r) => new PublicKey(r));
 
 /**
  * Read one pinned price account. Pinned rather than rediscovered because `getProgramAccounts`
@@ -40,8 +42,8 @@ export async function readPriceAccount(
     return held(`${label}: could not reach the chain (${err instanceof Error ? err.message : String(err)})`);
   }
   if (!info) return held(`${label}: price account ${pubkey.toBase58()} does not exist`);
-  if (!info.owner.equals(PYTH_RECEIVER)) {
-    return held(`${label}: ${pubkey.toBase58()} is not owned by the Pyth receiver program`);
+  if (!RECEIVERS.some((r) => info.owner.equals(r))) {
+    return held(`${label}: ${pubkey.toBase58()} is not owned by a Pyth receiver program`);
   }
   const parsed = parsePriceAccount(info.data);
   if (!parsed.ok) return held(`${label}: ${parsed.why}`);

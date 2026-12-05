@@ -6,7 +6,7 @@ import { resolveAsset } from "@/lib/assets/stand-in";
 import { MEMO_PROGRAM_ID, reasonMatches } from "@/lib/intake/memo";
 import { type Outcome, held, ok } from "@/lib/outcome";
 import { connection } from "@/lib/solana/connection";
-import { SCRIP_PROGRAM_ID, accountDiscriminator, payoutPda, releaseIdFromHex } from "@/lib/solana/program";
+import { accountDiscriminator, isScripProgram, payoutPda, releaseIdFromHex } from "@/lib/solana/program";
 import { type Receipt, decodeReceipt } from "./decode";
 
 /**
@@ -151,7 +151,7 @@ export async function receiptInTransaction(
   let touched: { address: string; receipt: Receipt } | null = null;
   for (let i = 0; i < infos.length; i += 1) {
     const info = infos[i];
-    if (!info || !info.owner.equals(SCRIP_PROGRAM_ID) || info.data.length < 8) continue;
+    if (!info || !isScripProgram(info.owner) || info.data.length < 8) continue;
     if (!disc.every((b, j) => info.data[j] === b)) continue;
     const decoded = decodeReceipt(info.data);
     if (!decoded.ok) return decoded;
@@ -256,7 +256,7 @@ export async function readReceiptAccount(conn: Connection, address: PublicKey): 
   } catch (err) {
     return held(`Could not reach Solana (${err instanceof Error ? err.message : String(err)}).`);
   }
-  if (!info || !info.owner.equals(SCRIP_PROGRAM_ID)) return ok(null);
+  if (!info || !isScripProgram(info.owner)) return ok(null);
   const r = decodeReceipt(info.data);
   return r.ok ? ok(r.value) : r;
 }

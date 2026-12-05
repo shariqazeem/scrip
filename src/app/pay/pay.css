@@ -1,61 +1,165 @@
 /**
- * pay.css — the intake. Unshelled: a payer needs no account. Two columns on desktop, the
- * form left and the live quote right; one column on a phone. LCP is the heading and the
- * amount field; the QR is a data URI rendered on the server.
+ * pay.css — the public pages a visitor opens without an account: a pay link, a claim, a person's
+ * or an organisation's page, a run, a grant, a moment. Unshelled, white, hard-cornered: the lockup
+ * on a plum rule, a headline in the wide face, payments drawn as slabs, labels, ruled rows.
+ * Two columns at a desk for the pay form and its live quote; one on a phone.
  */
 .sp-pay {
   --line: var(--border);
-  --line-strong: var(--border-strong);
+  --line-strong: var(--plum);
   min-height: 100vh;
-  background: var(--bg);
-  color: var(--ink);
-  padding: var(--s-6) var(--s-5) var(--s-10);
+  background: var(--paper);
+  color: var(--plum);
+  padding: var(--s-5) var(--gutter) var(--s-9);
 }
 .sp-pay-col {
   max-width: var(--measure-wide);
   margin: 0 auto;
 }
 .sp-pay a {
-  color: var(--accent);
-  text-decoration: none;
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .sp-pay a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.sp-pay a.stub,
+.sp-pay a.sp-cutbtn,
+.sp-pay a.sp-pay-brand {
+  text-decoration: none;
 }
 .sp-pay .mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  letter-spacing: var(--tracking-mono);
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
 }
 .sp-pay-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
-  margin-bottom: var(--s-7);
+  padding-bottom: var(--s-4);
+  margin-bottom: var(--s-6);
+  border-bottom: var(--rule) solid var(--plum);
 }
 .sp-pay a.sp-pay-brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  font-weight: 600;
-  color: var(--ink);
+  min-height: 44px;
+  color: var(--plum);
+}
+.sp-pay-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+.sp-pay-top-right a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--t-body);
+  font-weight: 700;
 }
 .sp-pay-h1 {
-  font-size: var(--fs-h1);
-  line-height: var(--lh-h1);
-  letter-spacing: var(--tracking-h1);
-  font-weight: 600;
+  font-size: clamp(30px, 8vw, var(--t-figure));
+  line-height: 1.02;
+  letter-spacing: var(--track-figure);
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
   margin: 0 0 var(--s-3);
-  max-width: 20ch;
+  max-width: 18ch;
+  overflow-wrap: anywhere;
 }
 .sp-pay-lede {
-  font-size: var(--fs-lead);
-  line-height: var(--lh-lead);
-  color: var(--ink-muted);
+  font-size: var(--t-row);
+  line-height: 1.45;
+  color: var(--plum-soft);
   margin: 0 0 var(--s-6);
   max-width: 52ch;
 }
+
+/* ── the parts the public records share ─────────────────────────────────── */
+.sp-pub-eyebrow {
+  margin: 0 0 var(--s-3);
+}
+.sp-pub-eyebrow a {
+  color: inherit;
+}
+/* A payment, drawn: the slab above a page's facts. */
+.sp-pub-slab {
+  max-width: 420px;
+  margin: 0 0 var(--s-5);
+}
+.sp-pub-units {
+  margin: calc(var(--s-3) * -1) 0 var(--s-5);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-pub-section {
+  margin-top: var(--s-7);
+}
+.sp-pub-section > .sp-label {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-3);
+  margin: 0 0 var(--s-4);
+  border-bottom: var(--rule) solid var(--plum);
+  color: var(--plum);
+}
+.sp-pub-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  border-top: var(--rule) solid var(--line);
+  margin-top: var(--s-5);
+}
+.sp-pub-fact {
+  padding: var(--s-3) var(--s-4) var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
+}
+.sp-pub-fact .k {
+  margin: 0 0 var(--s-1);
+}
+.sp-pub-fact .v {
+  margin: 0;
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  font-size: 22px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sp-pub-fact .note {
+  margin: var(--s-1) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.4;
+  color: var(--plum-soft);
+}
+.sp-pub-empty {
+  margin: 0;
+  padding: var(--s-4);
+  border: var(--rule) dashed var(--plum);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 52ch;
+}
+.sp-pub-note {
+  margin: var(--s-5) 0 0;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+  max-width: 64ch;
+}
+.sp-pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4) var(--s-5);
+  margin-top: var(--s-6);
+}
+
 .sp-pay-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
@@ -70,36 +174,36 @@
 
 /* the quote sheet */
 .sp-quote {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
+  background: var(--paper);
+  border: var(--rule) solid var(--plum);
 }
 .sp-quote-head {
+  color: var(--plum);
   padding: var(--s-4) var(--s-5);
-  border-bottom: 1px solid var(--line);
-  font-size: var(--fs-small);
-  font-weight: 600;
+  border-bottom: var(--rule) solid var(--plum);
+  font: 700 var(--t-label) / 1.2 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
 }
 .sp-quote-units {
   padding: var(--s-5) var(--s-5) var(--s-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-units-sm);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  font-size: var(--fs-figure-sm);
+  letter-spacing: var(--track-figure);
   line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 .sp-quote-units .sym {
   font-size: 0.5em;
-  color: var(--ink-muted);
+  letter-spacing: -0.02em;
   margin-left: 0.3em;
-  font-weight: 500;
 }
 .sp-quote-units.is-waiting {
-  color: var(--ink-faint);
-  font-size: var(--fs-body);
-  font-family: var(--font-sans);
+  color: var(--plum-soft);
+  font-size: var(--t-body);
+  font-stretch: var(--stretch-text);
+  letter-spacing: 0;
   font-weight: 500;
 }
 .sp-quote-row {
@@ -107,22 +211,30 @@
   justify-content: space-between;
   gap: var(--s-4);
   padding: var(--s-3) var(--s-5);
-  border-top: 1px solid var(--line);
+  border-top: var(--rule) solid var(--line);
   font-size: var(--fs-small);
 }
+.sp-quote-row {
+  align-items: baseline;
+}
 .sp-quote-row .k {
-  color: var(--ink-muted);
+  flex: none;
+  font: 700 var(--t-label) / 1.4 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--plum-soft);
 }
 .sp-quote-row .v {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
+  font-weight: 700;
   text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .sp-quote-foot {
   padding: var(--s-3) var(--s-5) var(--s-4);
-  border-top: 1px solid var(--line);
+  border-top: var(--rule) solid var(--line);
   font-size: var(--fs-caption);
-  color: var(--ink-faint);
+  color: var(--plum-soft);
   line-height: 1.5;
 }
 
@@ -133,20 +245,19 @@
   gap: var(--s-4);
   align-items: center;
   padding: var(--s-4) var(--s-5);
-  border-top: 1px solid var(--line);
+  border-top: var(--rule) solid var(--line);
 }
 .sp-pay-qr img {
   width: 168px;
   height: 168px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
+  border: var(--rule) solid var(--plum);
   display: block;
 }
 .sp-pay-qr p {
   margin: 0;
   font-size: var(--fs-small);
   line-height: 1.5;
-  color: var(--ink-muted);
+  color: var(--plum-soft);
 }
 @media (max-width: 460px) {
   .sp-pay-qr {
@@ -158,7 +269,7 @@
 /* states */
 .sp-pay-state {
   padding: var(--s-4) var(--s-5);
-  border-top: 1px solid var(--line);
+  border-top: var(--rule) solid var(--line);
   font-size: var(--fs-small);
   line-height: 1.5;
 }
@@ -183,7 +294,7 @@
 .sp-pay-note {
   margin: var(--s-3) 0 0;
   font-size: var(--fs-caption);
-  color: var(--ink-faint);
+  color: var(--plum-soft);
   line-height: 1.5;
 }
 
@@ -201,10 +312,10 @@
   display: grid;
   gap: 2px;
   text-align: left;
+  min-height: 60px;
   padding: var(--s-3) var(--s-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--surface);
+  border: var(--rule) solid var(--plum);
+  background: var(--paper);
   cursor: pointer;
   font-family: inherit;
   color: var(--ink);
@@ -213,22 +324,29 @@
     background var(--dur-1) var(--ease-out);
 }
 .sp-pay-mode:hover {
-  border-color: var(--accent);
+  background: var(--mist);
 }
+/* The selected way to pay wears the cut's colour, plum on it. */
 .sp-pay-mode.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--select);
+  color: var(--select-ink);
+}
+.sp-pay-mode:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
 }
 .sp-pay-mode .t {
-  font-size: var(--fs-body);
-  font-weight: 600;
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: -0.02em;
+  font-size: var(--t-row);
 }
-.sp-pay-mode.on .t {
-  color: var(--accent-strong);
+.sp-pay-mode.on .p {
+  color: var(--plum);
 }
 .sp-pay-mode .p {
   font-size: var(--fs-caption);
-  color: var(--ink-muted);
+  color: var(--plum-soft);
   line-height: 1.4;
 }
 @media (max-width: 520px) {
@@ -237,7 +355,7 @@
   }
 }
 
-/* A moment's stub sits alone on the page, at the width of a document. */
+/* A moment's receipt sits alone on the page. */
 .sp-moment-stub {
   margin: var(--s-6) 0;
   max-width: 460px;

@@ -1,5 +1,6 @@
 "use client";
 
+import { CutButton } from "@/components/brand/cut-button";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { usd } from "@/lib/format";
@@ -102,9 +103,9 @@ export function PlanForm({ owner, cluster, assets, defaultMint }: { owner: strin
         </p>
       ) : null}
       <div className="sp-actions">
-        <button type="submit" className="sp-action is-primary is-big" disabled={!valid || action.busy}>
+        <CutButton type="submit" disabled={!valid || action.busy}>
           {action.phase === "building" ? "Building…" : action.phase === "signing" ? "Waiting for your wallet…" : action.phase === "done" ? "Opened" : "Open the Plan"}
-        </button>
+        </CutButton>
       </div>
     </form>
   );

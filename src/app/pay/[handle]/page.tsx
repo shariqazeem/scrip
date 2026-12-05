@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { CutLink } from "@/components/brand/cut-button";
+import { PublicTop } from "@/components/receipt/parts";
+import { nameOf } from "@/lib/save/names";
 import { PayForm } from "@/components/pay/pay-form";
 import { PayModes } from "@/components/pay/pay-modes";
 import { SendUsdc } from "@/components/pay/send-usdc";
@@ -75,44 +76,39 @@ export default async function PayPage({ params, searchParams }: Params) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
-        </div>
+        <PublicTop cluster={cluster()} />
 
         {r.why || !r.owner ? (
           <>
-            <h1 className="sp-pay-h1">{r.handle ? `Nobody has @${r.handle} yet.` : "That link does not resolve."}</h1>
+            <h1 className="sp-pay-h1">{r.handle ? `Nobody has @${r.handle} yet.` : "That link leads to nobody."}</h1>
             <p className="sp-pay-lede">
-              {r.why ?? "A handle is three to twenty-four lowercase letters and digits, and somebody has to have opened a register with it."}
+              {r.why ?? "A name is three to twenty-four lowercase letters and digits, and somebody has to have started saving with it."}
             </p>
             {r.handle && !r.why ? (
-              <p className="sp-pay-lede">
-                If it is yours, <Link href="/app/rule">open a register</Link> and take it.
-              </p>
+              <CutLink href="/app/rule" inline>
+                Start saving and take it
+              </CutLink>
             ) : null}
           </>
         ) : !asset ? (
           <>
-            <h1 className="sp-pay-h1">This book&rsquo;s asset is not on the registry.</h1>
+            <h1 className="sp-pay-h1">Their stock is not on Scrip&rsquo;s list.</h1>
             <p className="sp-pay-lede">Nothing can be quoted for it here.</p>
           </>
         ) : (
           <>
+            <p className="sp-label sp-pub-eyebrow">Pay in stock, or in USDC</p>
             <h1 className="sp-pay-h1">Pay {who}.</h1>
             <p className="sp-pay-lede">
               {hasBook ? (
                 <>
-                  In stock: you send USDC and {asset.symbol} lands in their own wallet, with your reason on a receipt. In USDC: a normal transfer to their
-                  address{rule ? `, and their rule turns ${rule.rateBps / 100}% of it into ${asset.symbol}` : ""}. You never hold a stock either way.
+                  In stock: you send USDC and {nameOf(asset.symbol)} lands in their own wallet, with your reason on a receipt. In USDC: a normal
+                  transfer{rule ? `, and they save ${rule.rateBps / 100}% of it into ${nameOf(asset.symbol)} by itself` : ""}. You never hold a stock.
                 </>
               ) : (
                 <>
-                  This address has no Scrip book yet, so your payment becomes {asset.symbol} and waits in escrow. They claim it into their
-                  own wallet with one signature, for under 0.009 SOL, and a receipt is written then.
+                  This address isn&rsquo;t saving with Scrip yet, so your payment becomes {nameOf(asset.symbol)} and is held for them. They claim it into
+                  their own wallet with one approval, for under 0.009 SOL, and a receipt is written then.
                 </>
               )}
             </p>

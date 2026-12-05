@@ -4,7 +4,61 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { CutButton, CutLink } from "@/components/brand/cut-button";
 import { useSession } from "@/lib/session/use-session";
+
+/** The five places, in the order the app's own bar keeps them, and where each one is "here". */
+const LINKS = [
+  { href: "/app", label: "Savings", on: (p: string) => p === "/" || (p.startsWith("/app") && !p.startsWith("/app/save")) },
+  { href: "/app/save", label: "Market", on: (p: string) => p.startsWith("/app/save") || p === "/assets" },
+  { href: "/curve", label: "Launchpad", on: (p: string) => p.startsWith("/curve") || p === "/builders" },
+  { href: "/teams", label: "Teams", on: (p: string) => p === "/teams" || p === "/people" || p === "/grants" },
+  { href: "/proof", label: "Proof", on: (p: string) => p === "/proof" || p === "/security" || p === "/ledger" },
+] as const;
+
+/** The nav's links on a computer; the one you are in carries the cut beneath it. */
+export function NavLinks() {
+  const pathname = usePathname() ?? "/";
+  return (
+    <span className="sp-home-nav-links">
+      {LINKS.map((l) => (
+        <Link key={l.href} href={l.href} className="sp-home-nav-link" aria-current={l.on(pathname) ? "page" : undefined}>
+          {l.label}
+        </Link>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * "START SAVING", the nav's one primary action. On the front door the start is on the screen
+ * already: the button brings it into view only if it is not, and puts the focus on its own
+ * button. Anywhere else it opens the front door.
+ */
+export function NavStart({ front }: { front: boolean }) {
+  if (!front) {
+    return (
+      <CutLink href="/" inline small className="sp-home-nav-start">
+        Start saving
+      </CutLink>
+    );
+  }
+  return (
+    <CutButton
+      inline
+      small
+      className="sp-home-nav-start"
+      onClick={() => {
+        const card = document.getElementById("start") ?? document.querySelector(".sp-home-start");
+        if (!card) return;
+        card.scrollIntoView({ block: "nearest" });
+        (card.querySelector<HTMLElement>(".sp-cutbtn") ?? card.querySelector<HTMLElement>("a, button"))?.focus({ preventScroll: true });
+      }}
+    >
+      Start saving
+    </CutButton>
+  );
+}
 
 /**
  * THE WAY INTO YOUR SAVINGS, on every public page. Signed in, it says where it goes; signed
@@ -23,7 +77,6 @@ export function NavAccount() {
   }
   return session.owner ? (
     <Link href="/app" className="sp-home-nav-account is-in">
-      <span className="dot" aria-hidden />
       Your savings
     </Link>
   ) : (
@@ -35,10 +88,10 @@ export function NavAccount() {
 
 const MENU = [
   { href: "/", label: "Start saving" },
-  { href: "/app/save", label: "Save once" },
-  { href: "/app", label: "Your savings" },
-  { href: "/teams", label: "For teams" },
+  { href: "/app", label: "Savings" },
+  { href: "/app/save", label: "Market" },
   { href: "/curve", label: "Launchpad" },
+  { href: "/teams", label: "Teams" },
   { href: "/proof", label: "Proof" },
   { href: "/security", label: "Security" },
   { href: "/docs", label: "Docs" },

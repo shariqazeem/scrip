@@ -1,5 +1,6 @@
 "use client";
 
+import { CutButton } from "@/components/brand/cut-button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, TriangleAlert } from "lucide-react";
@@ -137,9 +138,9 @@ export function GrantForm({ owner, cluster, assets }: { owner: string; cluster: 
         <p className="sp-hint">Pays each vest&rsquo;s receipt and the small fee for submitting it, about 0.0034 SOL a vest; {sol(BigInt(Math.round(Number(floatSol || 0) * 1e9)))} covers about {Math.floor((Number(floatSol || 0) * 1e9) / 3_400_000)} vests. What is left comes back when the grant closes.</p>
       </div>
       <div className="sp-actions">
-        <button type="submit" className="sp-action is-primary is-big" disabled={!valid || phase !== "idle"}>
+        <CutButton type="submit" disabled={!valid || phase !== "idle"}>
           {phase === "building" ? "Quoting…" : phase === "signing" ? "Waiting for your wallet…" : phase === "done" ? "Granted" : valid ? `Grant ${usd(dollars)} of ${asset?.symbol ?? "stock"}` : "Grant"}
-        </button>
+        </CutButton>
       </div>
       {why ? (
         <p className="sp-why is-err">

@@ -1,11 +1,13 @@
 import "server-only";
 
 import { PublicKey } from "@solana/web3.js";
+import { type Outcome, held, ok } from "@/lib/outcome";
 import { planAt } from "@/lib/plan/read";
 import { connection } from "@/lib/solana/connection";
 import { readTxViewsAll } from "@/lib/solana/tx-view";
 import { DEPLOYED } from "./deployed";
 import { type ChainLaunch, launchesOnChain } from "./launches";
+import { isLaunchPlanId, launchPlanAddress, launchPlanEscrow } from "./launch-plan";
 import { CURVE_STOCKS, type CurveStock, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID } from "./preset";
 
 /**
@@ -19,6 +21,8 @@ export type FeeInflow = {
   readonly at: number;
   readonly raw: bigint;
   readonly from: "the curve" | "the graduated pool" | "the graduation fee";
+  /** Every account the transaction named: a claim names the one curve or graduated pool it came from (`ownFees`). */
+  readonly keys: readonly string[];
 };
 
 export type CurvePlanView = {
@@ -35,6 +39,8 @@ export type CurvePlanView = {
   readonly matchedUsdc: bigint;
   /** Every fee transfer into the escrow found in its recent history, newest first. */
   readonly inflows: readonly FeeInflow[];
+  /** True when `inflows` was read from the escrow's whole history, so a fee missing from it never happened. */
+  readonly inflowsComplete: boolean;
   readonly fromLaunchesRaw: bigint;
 };
 
@@ -137,7 +143,7 @@ async function readPlan(stock: CurveStock): Promise<CurvePlanView | null> {
   if (!view.ok) throw new Error(view.why);
   const plan = view.value;
   if (!plan) return null;
-  const inflows = await feeInflows(new PublicKey(p.escrow));
+  const { inflows, complete } = await feeInflows(new PublicKey(p.escrow));
   return {
     stock,
     address: p.address,
@@ -151,6 +157,7 @@ async function readPlan(stock: CurveStock): Promise<CurvePlanView | null> {
     matchedRaw: plan.matchedRaw,
     matchedUsdc: plan.matchedUsdc,
     inflows,
+    inflowsComplete: complete,
     fromLaunchesRaw: inflows.reduce((n, f) => n + f.raw, 0n),
   };
 }
@@ -160,10 +167,12 @@ async function readPlan(stock: CurveStock): Promise<CurvePlanView | null> {
  * claiming into it, or the fee claimer forwarding a graduation fee. A sponsor's own top-up or a
  * match paid out is neither, and is left out.
  */
-async function feeInflows(escrow: PublicKey): Promise<FeeInflow[]> {
+const FEE_HISTORY = 50;
+
+async function feeInflows(escrow: PublicKey): Promise<{ inflows: FeeInflow[]; complete: boolean }> {
   const conn = connection();
   // Unread history throws: an empty list here would print "0.0000 from launches" as a fact.
-  const sigs = await conn.getSignaturesForAddress(escrow, { limit: 50 }, "confirmed");
+  const sigs = await conn.getSignaturesForAddress(escrow, { limit: FEE_HISTORY }, "confirmed");
   const views = await readTxViewsAll(
     conn,
     sigs.filter((s) => !s.err).map((s) => s.signature),
@@ -185,7 +194,58 @@ async function feeInflows(escrow: PublicKey): Promise<FeeInflow[]> {
         : claimer && v.signers.includes(claimer)
           ? "the graduation fee"
           : null;
-    if (from) out.push({ sig: v.sig, at: v.blockTime, raw: after - before, from });
+    if (from) out.push({ sig: v.sig, at: v.blockTime, raw: after - before, from, keys: v.keys });
   }
-  return out.sort((a, b) => b.at - a.at);
+  return { inflows: out.sort((a, b) => b.at - a.at), complete: sigs.length < FEE_HISTORY };
+}
+
+/**
+ * A LAUNCH'S OWN PLAN, for its page (`launch-plan.ts`): its terms, what it holds, what it has added,
+ * and every fee that reached it, which here is all this launch's own. `ok(null)` when the launch has
+ * no Plan of its own; held when the chain could not be read, so the page never prints a zero that
+ * means "unknown". A good read is held a minute per launch.
+ */
+export type LaunchPlanView = CurvePlanView & { readonly matchBps: number; readonly monthlyCapUsdc: bigint };
+
+const gl = globalThis as typeof globalThis & { __scripLaunchPlans?: Map<string, { at: number; value: LaunchPlanView | null }> };
+const launchPlansHeld = (gl.__scripLaunchPlans ??= new Map<string, { at: number; value: LaunchPlanView | null }>());
+
+export async function launchPlanView(launch: Pick<ChainLaunch, "pool" | "stock">): Promise<Outcome<LaunchPlanView | null>> {
+  const hit = launchPlansHeld.get(launch.pool);
+  if (hit && Date.now() - hit.at < HOLD_MS) return ok(hit.value);
+  const sponsor = DEPLOYED.plans[launch.stock]?.sponsor;
+  if (!sponsor) return ok(null);
+  try {
+    const address = launchPlanAddress(sponsor, launch.pool);
+    const view = await planAt(address.toBase58());
+    if (!view.ok) return view;
+    const plan = view.value;
+    let value: LaunchPlanView | null = null;
+    if (plan && isLaunchPlanId(plan.planId)) {
+      const escrow = launchPlanEscrow(sponsor, launch.pool, launch.stock);
+      const { inflows, complete } = await feeInflows(escrow);
+      value = {
+        stock: launch.stock,
+        address: address.toBase58(),
+        escrow: escrow.toBase58(),
+        name: plan.name,
+        sponsorHandle: plan.sponsorHandle,
+        escrowRaw: plan.escrowRaw,
+        decimals: plan.decimals,
+        members: plan.members,
+        matches: plan.matches,
+        matchedRaw: plan.matchedRaw,
+        matchedUsdc: plan.matchedUsdc,
+        inflows,
+        inflowsComplete: complete,
+        fromLaunchesRaw: inflows.reduce((n, f) => n + f.raw, 0n),
+        matchBps: plan.matchBps,
+        monthlyCapUsdc: plan.monthlyCapUsdc,
+      };
+    }
+    launchPlansHeld.set(launch.pool, { at: Date.now(), value });
+    return ok(value);
+  } catch (err) {
+    return held(`This launch's Plan could not be read just now (${err instanceof Error ? err.message : String(err)}).`);
+  }
 }

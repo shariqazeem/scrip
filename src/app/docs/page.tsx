@@ -17,7 +17,7 @@ export default function DocsPage() {
       lede={
         <>
           Scrip turns money moving on Solana into stocks people own. A slice of every payment you receive becomes stock in your own wallet, by
-          itself; whoever pays you can match it with a Plan; and every token launched on Scrip Curve pays a share of its trading fees into those
+          itself; whoever pays you can match it with a Plan; and a token launched on Scrip Curve can pay half of its trading fees into those
           matches. It never decides amounts and never gives advice.
         </>
       }
@@ -41,8 +41,9 @@ export default function DocsPage() {
           make, capped each month. <Link href="/teams">Plans</Link>
         </li>
         <li>
-          <strong>A launch on Scrip Curve</strong> — a token on Meteora&rsquo;s Dynamic Bonding Curve priced in a stock; the savers&rsquo; share of
-          its trading fees goes into the Plan in that stock. <Link href="/docs/scrip-curve">How a launch pays savers</Link>
+          <strong>A launch on Scrip Curve</strong> — a token on Meteora&rsquo;s Dynamic Bonding Curve priced in a stock. Its launcher chooses who
+          gets the fees: all to them, all to a wallet they name, or half to savers, whose share goes into the Plan in that stock.{" "}
+          <Link href="/docs/scrip-curve">How a launch pays savers</Link>
         </li>
         <li>
           <strong>A public ledger</strong> — every receipt, and keep-rate.

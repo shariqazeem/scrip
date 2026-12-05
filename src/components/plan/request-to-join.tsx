@@ -1,5 +1,6 @@
 "use client";
 
+import { CutButton } from "@/components/brand/cut-button";
 import { useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import type { OpenPlan } from "@/lib/plan/open";
@@ -47,9 +48,9 @@ export function RequestToJoin({ plan, askedAt = null, compact = false }: { plan:
         </p>
       ) : (
         <div className="sp-plan-join-act">
-          <button type="button" className="sp-action is-primary" disabled={busy} onClick={() => void ask()}>
+          <CutButton type="button" disabled={busy} onClick={() => void ask()}>
             {busy ? "Asking…" : "Ask to join"}
-          </button>
+          </CutButton>
         </div>
       )}
       {why ? (

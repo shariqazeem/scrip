@@ -1,117 +1,140 @@
 /**
- * THE FRONT DOOR, ON PAPER — one job, one primary button, nothing a stranger has to decode.
+ * THE FRONT DOOR AND THE PUBLIC NAV (the flagship identity, 1 December 2026).
  *
- * Body at 17 px, a 16 px gutter on a phone, the save card within reach of the first screen.
- * The dark floor lives at /proof; nothing here is ink. Every value is a token.
+ * White ground, plum words, the cut for what is chosen and the slice itself, mist for the real
+ * receipt, plum for the close. Hard corners, 1.5 px lines, no shadows. Headlines and figures are
+ * the wide face. A 24 px gutter on a phone, 72 px on a computer. Every value is a token.
+ *
+ * The nav and the footer also head and close every marketing page (`SiteFrame`), outside
+ * `.sp-home`, so they carry the gutter themselves.
  */
 
+.sp-home,
+.sp-home-nav,
+.sp-home-foot {
+  --home-gutter: var(--gutter);
+  --home-max: 1440px;
+}
+@media (min-width: 960px) {
+  .sp-home,
+  .sp-home-nav,
+  .sp-home-foot {
+    --home-gutter: 72px;
+  }
+}
 .sp-home {
-  --home-fs: 1.0625rem;
-  --home-gutter: var(--s-4);
   min-height: 100vh;
-  background: var(--bg);
-  color: var(--ink);
-  font-size: var(--home-fs);
-  line-height: 1.6;
+  background: var(--white);
+  color: var(--plum);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  overflow-x: clip;
+}
+.sp-home p,
+.sp-home ol,
+.sp-home ul {
+  margin: 0;
+}
+.sp-home ol,
+.sp-home ul {
+  padding: 0;
+  list-style: none;
 }
 
 /* ── nav ───────────────────────────────────────────────────────────── */
 .sp-home-nav {
+  position: relative;
+  z-index: 20;
+  background: var(--white);
+  color: var(--plum);
+  border-bottom: var(--rule) solid var(--plum);
+}
+.sp-home-nav-in {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  max-width: 1120px;
+  gap: var(--s-3);
+  max-width: var(--home-max);
+  min-height: 64px;
   margin: 0 auto;
-  /* The nav also heads every marketing page, outside .sp-home: the gutter falls back. */
-  padding: var(--s-3) var(--home-gutter, var(--s-4));
-  font-size: 1.0625rem;
+  padding: 0 var(--home-gutter);
 }
 .sp-home-brand {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--ink);
+  color: var(--plum);
   text-decoration: none;
+}
+.sp-home-brand .sp-lockup {
+  height: 30px;
+  width: auto;
 }
 .sp-home-nav-spacer {
   flex: 1;
+}
+.sp-home-nav-links {
+  display: none;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: var(--s-7);
 }
 .sp-home-nav-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 var(--s-3);
-  color: var(--ink-muted);
-  text-decoration: none;
-  font-size: var(--fs-small);
+  font-size: 1.0625rem;
   font-weight: 500;
-  border-radius: var(--r-sm);
-}
-.sp-home-nav-link:hover {
-  color: var(--ink);
-}
-.sp-home-nav-save {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--s-5);
-  margin-left: var(--s-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-radius: var(--r-md);
+  color: var(--plum);
   text-decoration: none;
 }
-.sp-home-nav-save:hover {
-  background: var(--accent-strong);
+/* Where you are: the cut, as a bar under the word. A fill, never the word's own colour. */
+.sp-home-nav-link {
+  position: relative;
 }
-/* The way into your savings: a quiet button beside the primary one, never hidden in a menu. */
+.sp-home-nav-link:hover::after,
+.sp-home-nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: var(--s-3);
+  right: var(--s-3);
+  bottom: 5px;
+  height: 3px;
+  background: var(--cut);
+}
+.sp-home-nav-link[aria-current="page"] {
+  font-weight: 700;
+}
+/* Two classes, so the shared button's own `display` (.sp-cutbtn.is-inline) can't bring it back on a phone. */
+.sp-cutbtn.sp-home-nav-start {
+  display: none;
+}
+/* The way into your savings on a phone: outlined, beside the menu. */
 .sp-home-nav-account {
   display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
   min-height: 44px;
   padding: 0 var(--s-4);
-  margin-left: var(--s-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  background: var(--white);
+  border: var(--rule) solid var(--plum);
   text-decoration: none;
   white-space: nowrap;
 }
 .sp-home-nav-account:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--mist);
 }
 .sp-home-nav-account.is-pending {
   visibility: hidden; /* holds the width while the session is read */
 }
-.sp-home-nav-account .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  flex: none;
-}
 .sp-home-nav-link:focus-visible,
-.sp-home-nav-save:focus-visible,
 .sp-home-nav-account:focus-visible,
 .sp-home-nav-menu-btn:focus-visible,
 .sp-home-nav-sheet-link:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--plum);
   outline-offset: 2px;
-}
-
-/* The phone menu: everything a stranger might want, one tap behind the mark. */
-.sp-home-nav {
-  position: relative;
-}
-.sp-home-nav-menu {
-  display: none;
 }
 .sp-home-nav-menu-btn {
   display: inline-flex;
@@ -119,608 +142,565 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  color: var(--ink);
+  margin-right: -10px;
+  color: var(--plum);
   background: transparent;
   border: 0;
-  border-radius: var(--r-md);
   cursor: pointer;
 }
 .sp-home-nav-sheet {
   position: absolute;
-  top: calc(100% - var(--s-2));
-  right: var(--home-gutter, var(--s-4));
+  top: 100%;
+  right: var(--home-gutter);
   z-index: 40;
   display: grid;
-  width: min(280px, calc(100vw - 2 * var(--s-4)));
-  padding: var(--s-2);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sheet);
+  width: min(300px, calc(100vw - 2 * var(--home-gutter)));
+  background: var(--white);
+  border: var(--rule) solid var(--plum);
+  border-top: 0;
 }
 .sp-home-nav-sheet-link {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 var(--s-3);
-  color: var(--ink);
-  font-weight: 500;
+  min-height: 52px;
+  padding: 0 var(--s-4);
+  font-size: var(--t-row);
+  font-weight: 750;
+  font-stretch: 112.5%;
+  color: var(--plum);
   text-decoration: none;
-  border-radius: var(--r-md);
+}
+.sp-home-nav-sheet-link + .sp-home-nav-sheet-link {
+  border-top: var(--rule) solid var(--line);
 }
 .sp-home-nav-sheet-link:hover {
-  background: var(--bg);
+  background: var(--mist);
 }
-@media (max-width: 680px) {
-  .sp-home-nav .is-wide {
-    display: none;
+.sp-home-nav-sheet-link:first-child {
+  background: var(--cut);
+}
+@media (min-width: 960px) {
+  .sp-home-nav-in {
+    min-height: 96px;
   }
+  .sp-home-brand .sp-lockup {
+    height: 40px;
+  }
+  .sp-home-nav-links {
+    display: inline-flex;
+  }
+  .sp-cutbtn.sp-home-nav-start {
+    display: inline-flex;
+  }
+  .sp-home-nav-account,
   .sp-home-nav-menu {
-    display: block;
+    display: none;
   }
 }
 
-/* ── hero: the copy and the card ───────────────────────────────────── */
+/* ── hero: the headline, the start beside it, how it works beneath ─── */
 .sp-home-hero {
   display: grid;
+  grid-template-areas: "copy" "card" "how";
   gap: var(--s-6);
-  max-width: 1120px;
+  max-width: var(--home-max);
   margin: 0 auto;
-  padding: var(--s-6) var(--home-gutter) var(--s-8);
-  grid-template-areas: "copy" "card";
+  padding: var(--s-5) var(--home-gutter) var(--s-8);
 }
 .sp-home-hero-copy {
   grid-area: copy;
   display: grid;
   gap: var(--s-4);
-  align-content: start;
-}
-.sp-home-card {
-  grid-area: card;
-  padding: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-sheet);
-  scroll-margin-top: var(--s-5);
-}
-.sp-home-once {
-  margin: var(--s-4) 0 0;
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.sp-home-once a {
-  color: var(--accent);
-  text-underline-offset: 2px;
-}
-@media (min-width: 960px) {
-  .sp-home-hero {
-    grid-template-columns: minmax(0, 1fr) 460px;
-    grid-template-areas: "copy card";
-    align-items: start;
-    padding-top: var(--s-9);
-  }
-  .sp-home-card {
-    padding: var(--s-6);
-  }
+  justify-items: start;
+  min-width: 0;
 }
 .sp-home-display {
   margin: 0;
-  font-size: var(--fs-display);
-  line-height: var(--lh-display);
-  letter-spacing: var(--tracking-display);
-  font-weight: 600;
+  font-size: clamp(2.75rem, 11vw, 6rem);
+  line-height: 0.92;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  text-wrap: balance;
 }
 .sp-home-lede {
-  margin: 0;
-  max-width: 34ch;
-  font-size: var(--fs-lead);
-  line-height: var(--lh-lead);
-  color: var(--ink-muted);
+  max-width: 30ch;
+  font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+  line-height: 1.35;
+  font-weight: 500;
 }
-.sp-home-points {
+/* What is on this week, above the headline: a stamp and one line, a link like any other. */
+.sp-home-pill {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--s-3);
+  min-height: 44px;
+  padding-right: var(--s-3);
+  font-size: var(--t-small);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--plum);
+  text-decoration: none;
+  border: var(--rule) solid var(--plum);
+}
+.sp-home-pill > span {
+  display: inline-flex;
+  align-items: center;
+}
+.sp-home-pill:hover {
+  background: var(--mist);
+}
+.sp-home-pill.is-paused {
+  align-items: center;
+  padding-left: var(--s-3);
+  background: var(--mist);
+  border-style: dashed;
+}
+.sp-home-pill:focus-visible,
+.sp-home-link:focus-visible,
+.sp-home-table .go:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+}
+
+/* the start: on a phone it is the screen; on a computer it stands in its own outline */
+.sp-home-start {
+  grid-area: card;
   display: grid;
-  gap: var(--s-2);
-  margin: var(--s-2) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--ink);
+  gap: var(--s-4);
+  align-content: start;
+  min-width: 0;
 }
-.sp-home-points li {
-  position: relative;
-  padding-left: var(--s-5);
+.sp-home-once {
+  padding-top: var(--s-3);
+  border-top: var(--rule) solid var(--line);
+  font-size: var(--t-small);
+  color: var(--plum-soft);
 }
-.sp-home-points li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
+.sp-home-once a,
+.sp-home-link {
+  color: var(--plum);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: var(--rule);
 }
-@media (max-width: 959px) {
-  /* On a phone the card comes right after the headline: the points can wait below it. */
-  .sp-home-hero {
-    grid-template-areas: "title" "lede" "card" "points";
-    gap: var(--s-4);
-    padding-top: var(--s-4);
+
+/* how it works: three slabs */
+.sp-home-how {
+  grid-area: how;
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.sp-home-how ol {
+  display: grid;
+  gap: var(--s-4);
+}
+.sp-home-how li {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-areas: "slab t" "slab p";
+  column-gap: var(--s-4);
+  align-items: center;
+}
+.sp-home-how-slab {
+  grid-area: slab;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sp-home-how .t {
+  grid-area: t;
+  align-self: end;
+  font-size: 1.375rem;
+  line-height: 1.05;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.03em;
+}
+.sp-home-how .p {
+  grid-area: p;
+  align-self: start;
+  font-size: var(--t-body);
+  color: var(--plum-soft);
+}
+/* The one motion, once, as the page arrives: the cut drops, then the slice slides up and locks. */
+.sp-home-how-slab.is-2 .slice {
+  animation: sp-home-cut var(--cut-drop) var(--ease-cut) 300ms both;
+}
+.sp-home-how-slab.is-3 .slice {
+  animation: sp-home-slide var(--slice-slide) var(--ease-slide) 520ms both;
+}
+@keyframes sp-home-cut {
+  from {
+    transform: translateX(-8px);
   }
-  .sp-home-hero-copy {
-    display: contents;
+  to {
+    transform: none;
   }
-  .sp-home-display {
-    grid-area: title;
+}
+@keyframes sp-home-slide {
+  from {
+    transform: translate(-8px, 40px);
   }
-  .sp-home-lede {
-    grid-area: lede;
+  to {
+    transform: none;
   }
-  .sp-home-card {
-    margin-top: var(--s-2);
-  }
-  .sp-home-points {
-    grid-area: points;
-    margin: var(--s-2) 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-home-how-slab .slice {
+    animation: none;
   }
 }
 
-/* ── sections ──────────────────────────────────────────────────────── */
-.sp-home-sec {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: var(--s-7) var(--home-gutter);
-  border-top: 1px solid var(--border);
+@media (min-width: 720px) {
+  .sp-home-how ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-6);
+  }
+  .sp-home-how li {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "slab" "t" "p";
+    row-gap: var(--s-1);
+    align-items: start;
+    align-content: start;
+  }
+  .sp-home-how-slab {
+    max-width: 280px;
+    margin-bottom: var(--s-2);
+  }
+  .sp-home-how .t {
+    font-size: clamp(1.25rem, 0.6rem + 1.3vw, 1.625rem);
+  }
 }
-.sp-home-h2 {
-  margin: 0 0 var(--s-4);
-  font-size: var(--fs-h2);
-  line-height: var(--lh-h2);
-  letter-spacing: var(--tracking-h2);
+@media (min-width: 1080px) {
+  .sp-home-hero {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-areas: "copy card" "how card";
+    column-gap: var(--s-9);
+    row-gap: var(--s-8);
+    align-items: start;
+    padding-top: var(--s-9);
+    padding-bottom: var(--s-9);
+  }
+  .sp-home-hero-copy {
+    gap: var(--s-6);
+  }
+  /* Two lines that fill the column beside the card, whatever the window's width. */
+  .sp-home-display {
+    font-size: min(6.5rem, calc((100vw - 2 * var(--home-gutter) - 440px - var(--s-9)) / 7.2));
+    text-wrap: initial;
+    max-width: 8.6em;
+  }
+  .sp-home-start {
+    grid-row: 1 / span 2;
+    padding: var(--s-5);
+    border: var(--rule) solid var(--plum);
+  }
+}
+
+/* ── a real receipt, on mist ───────────────────────────────────────── */
+.sp-home-real {
+  background: var(--mist);
+}
+.sp-home-strangers {
+  max-width: var(--home-max);
+  margin: calc(var(--s-6) * -1) auto 0 !important;
+  padding: 0 var(--home-gutter) var(--s-7);
+  font-size: var(--t-body);
+  color: var(--plum-soft);
+}
+.sp-home-strangers a {
+  color: var(--plum);
   font-weight: 600;
-}
-.sp-home-body {
-  margin: 0 0 var(--s-4);
-  max-width: var(--measure);
-  color: var(--ink-muted);
-}
-.sp-home-link {
-  color: var(--accent);
-  font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.sp-home-link:hover {
-  color: var(--accent-strong);
-}
-.sp-home-three {
-  display: grid;
-  gap: var(--s-5);
-}
-@media (min-width: 760px) {
-  .sp-home-three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.sp-home-three .t {
-  margin: 0 0 var(--s-2);
-  font-weight: 600;
-}
-.sp-home-three .p {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-  line-height: 1.6;
-}
-.sp-home-receipt {
+
+/* ── the Market teaser ─────────────────────────────────────────────── */
+.sp-home-market {
   display: grid;
   gap: var(--s-6);
-  align-items: start;
-}
-@media (min-width: 860px) {
-  .sp-home-receipt {
-    grid-template-columns: minmax(0, 1fr) 380px;
-  }
-}
-.sp-home-evidence {
-  display: grid;
-  gap: var(--s-5);
-  margin: var(--s-5) 0;
-}
-@media (min-width: 760px) {
-  .sp-home-evidence {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.sp-home-evidence figure {
-  margin: 0;
-  padding: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-}
-.sp-home-evidence .big {
-  margin: 0 0 var(--s-2);
-  font-size: var(--fs-h1);
-  line-height: 1.1;
-  letter-spacing: var(--tracking-h1);
-  font-weight: 600;
-}
-.sp-home-evidence figcaption {
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-  line-height: 1.5;
-}
-.sp-home-rows {
-  display: grid;
-  gap: 0;
-  margin: 0 0 var(--s-5);
-  max-width: var(--measure);
-}
-.sp-home-rows > div {
-  padding: var(--s-4) 0;
-  border-top: 1px solid var(--border);
-}
-.sp-home-rows > div:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
-.sp-home-rows dt {
-  font-weight: 600;
-}
-.sp-home-rows dd {
-  margin: var(--s-1) 0 0;
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-  line-height: 1.6;
-}
-
-/* ── foot ──────────────────────────────────────────────────────────── */
-.sp-home-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-4);
-  max-width: 1040px;
+  max-width: var(--home-max);
   margin: 0 auto;
-  padding: var(--s-6) var(--home-gutter) var(--s-8);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
+  padding: var(--s-8) var(--home-gutter);
 }
-.sp-home-foot a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink-muted);
-  text-decoration: none;
-}
-.sp-home-foot a:hover {
-  color: var(--ink);
-}
-
-/* an honest waiting state, in the chain's own numbers */
-.sp-home-wait {
-  margin: 0 0 var(--s-4);
-  max-width: var(--measure);
-  padding: var(--s-3) var(--s-4);
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink);
-  background: var(--warn-soft);
-  border: 1px solid var(--warn-border);
-  border-radius: var(--r-md);
-}
-
-/* ── how it works: three steps, each with the one thing to do ─────── */
-.sp-home-steps {
+.sp-home-market-copy {
   display: grid;
   gap: var(--s-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
-}
-@media (min-width: 860px) {
-  .sp-home-steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.sp-home-steps li {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  column-gap: var(--s-3);
-  row-gap: var(--s-2);
-  align-items: center;
-  padding: var(--s-4) var(--s-5) var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-}
-.sp-home-steps li > .p,
-.sp-home-steps li > .sp-home-btn {
-  grid-column: 1 / -1;
-}
-.sp-home-steps li > .p {
-  align-self: start;
-}
-.sp-home-steps .n {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-pill);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.sp-home-steps .t {
-  margin: 0;
-  font-weight: 600;
-  font-size: 1.125rem;
-}
-.sp-home-steps .p {
-  margin: 0 0 var(--s-3);
-  color: var(--ink-muted);
-  font-size: var(--fs-small);
-  line-height: 1.6;
-}
-.sp-home-steps .sp-home-btn {
-  justify-self: start;
-}
-
-/* A button on paper: the primary in the accent, the rest quiet. Every one at least 44 px. */
-.sp-home-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  padding: 0 var(--s-5);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.sp-home-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.sp-home-btn.is-primary {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.sp-home-btn.is-primary:hover {
-  color: var(--accent-ink);
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-}
-.sp-home-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* What saves automatically today: a fact, not a warning, while the default can settle. */
-.sp-home-note {
-  margin: 0 0 var(--s-4);
-  max-width: var(--measure);
-  padding: var(--s-3) var(--s-4);
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink-muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-}
-
-
-/* ── the hero since 9 October: the sentence on the left, a real save on the right ───── */
-.sp-home-hero.is-sentence {
-  grid-template-areas: "copy" "real";
-  gap: var(--s-7);
-}
-.sp-home-hero.is-sentence .sp-home-hero-copy {
-  grid-area: copy;
-  display: grid;
-  gap: var(--s-5);
+  justify-items: start;
   align-content: start;
   min-width: 0;
 }
-.sp-home-hero.is-sentence .sp-home-display,
-.sp-home-hero.is-sentence .sp-home-lede {
-  grid-area: auto;
+.sp-home-h2 {
+  margin: 0;
+  font-size: clamp(2.25rem, 1.2rem + 4.2vw, 4.25rem);
+  line-height: 0.95;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+  max-width: 9em;
 }
-.sp-home-hero.is-sentence .sp-home-lede {
-  max-width: 40ch;
-}
-.sp-home-start {
-  min-width: 0;
-  max-width: 560px;
-}
-/* Scrip Curve, findable from the first screen: a quiet pill above the headline, not a second hero. */
-.sp-home-pill {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: 44px;
-  padding: 0 var(--s-4) 0 var(--s-3);
-  font-size: var(--fs-small);
+.sp-home-body {
+  max-width: 34ch;
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  line-height: 1.4;
   font-weight: 500;
-  color: var(--ink);
-  text-decoration: none;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-pill);
-  transition: border-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
 }
-.sp-home-pill:hover {
-  color: var(--accent-strong);
-  border-color: var(--accent);
-}
-.sp-home-pill:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.sp-home-pill .dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-/* The stocks a saver knows, by their logos: a beginner sees at a glance that this is the stock market. */
-.sp-home-stocks {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-  margin: 0;
-  max-width: 560px;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-.sp-home-stocks .logos {
-  display: inline-flex;
-  flex: none;
-  gap: 6px;
-}
-.sp-home-hero.is-sentence .sp-home-once {
-  max-width: 560px;
-  margin-top: 0;
-}
-.sp-home-hero-real {
-  grid-area: real;
-  display: grid;
-  gap: var(--s-3);
-  align-content: start;
+.sp-home-table {
   min-width: 0;
 }
-.sp-home-strangers {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--ink-muted);
+.sp-home-table-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding-bottom: var(--s-2);
+  border-bottom: var(--rule) solid var(--plum);
 }
-@media (min-width: 960px) {
-  .sp-home-hero.is-sentence {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    grid-template-areas: "copy real";
-    align-items: start;
-    column-gap: var(--s-8);
-  }
-  .sp-home-hero.is-sentence .sp-home-hero-real {
-    margin-top: var(--s-6);
-  }
+.sp-home-table li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-areas: "logo name px" "logo go px";
+  column-gap: var(--s-3);
+  align-items: center;
+  padding: var(--s-3) 0;
+  border-bottom: var(--rule) solid var(--line);
 }
-@media (max-width: 959px) {
-  .sp-home-hero.is-sentence {
-    gap: var(--s-6);
+.sp-home-table .sp-logo {
+  grid-area: logo;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sp-home-table .name {
+  grid-area: name;
+  display: grid;
+  min-width: 0;
+}
+.sp-home-table .n {
+  font-size: var(--t-row);
+  line-height: 1.2;
+  font-weight: 750;
+  font-stretch: 112.5%;
+  letter-spacing: -0.01em;
+}
+.sp-home-table .k,
+.sp-home-table .none {
+  font-size: var(--t-small);
+  color: var(--plum-soft);
+}
+.sp-home-table .px {
+  grid-area: px;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: var(--t-small);
+  text-align: right;
+}
+.sp-home-table .usd {
+  font-size: var(--t-row);
+  font-weight: 700;
+}
+.sp-home-table .go {
+  grid-area: go;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 -10px;
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--plum);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: var(--rule);
+}
+.sp-home-small {
+  margin-top: var(--s-4) !important;
+  max-width: 96ch;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+@media (min-width: 720px) {
+  .sp-home-table-head {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) 220px 160px;
+    column-gap: var(--s-4);
   }
-  .sp-home-hero.is-sentence .sp-home-hero-copy {
+  .sp-home-table-head > :first-child {
+    grid-column: 1 / span 2;
+  }
+  .sp-home-table li {
+    grid-template-columns: 48px minmax(0, 1fr) 220px 160px;
+    grid-template-areas: "logo name px go";
+    column-gap: var(--s-4);
+    padding: 0;
+    min-height: 72px;
+  }
+  .sp-home-table .px {
+    display: flex;
+    justify-content: flex-start;
+    align-items: baseline;
     gap: var(--s-4);
+    font-size: var(--t-body);
+    text-align: left;
+  }
+  .sp-home-table .go {
+    justify-self: stretch;
+    align-self: stretch;
+    justify-content: center;
+    margin: 0;
+    border-left: var(--rule) solid var(--line);
+    text-decoration: none;
+  }
+  .sp-home-table .go:hover {
+    background: var(--cut);
+  }
+}
+@media (min-width: 1080px) {
+  .sp-home-market {
+    grid-template-columns: minmax(0, 0.58fr) minmax(0, 1fr);
+    column-gap: var(--s-9);
+    padding-top: var(--s-9);
+    padding-bottom: var(--s-9);
   }
 }
 
-/* ── the whole of Scrip, since 10 October: three ways stock reaches you, then Scrip Curve ───── */
+/* ── the plum close: three ways stock reaches you ──────────────────── */
+.sp-home-close {
+  background: var(--plum);
+  color: var(--white);
+}
+.sp-home-close-in {
+  display: grid;
+  gap: var(--s-6);
+  max-width: var(--home-max);
+  margin: 0 auto;
+  padding: var(--s-8) var(--home-gutter) var(--s-7);
+}
+.sp-home-close .sp-label {
+  margin: 0;
+  color: var(--on-plum-soft);
+}
 .sp-home-ways {
   display: grid;
-  gap: var(--s-4);
-  margin: var(--s-5) 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: way;
+  gap: var(--s-7);
+}
+.sp-home-ways li {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  align-content: start;
+  min-width: 0;
+}
+.sp-home-way-slab {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  margin-bottom: var(--s-3);
+}
+.sp-home-ways h3 {
+  margin: 0;
+  font-size: clamp(1.5rem, 1rem + 1.4vw, 2rem);
+  line-height: 1.05;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.03em;
+}
+.sp-home-ways p {
+  max-width: 34ch;
+  font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  line-height: 1.45;
+  color: var(--on-plum-soft);
+}
+.sp-home-ways .f {
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--white);
+}
+.sp-home-ways a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: var(--rule);
+  text-decoration-color: var(--cut);
+}
+.sp-home-ways a:focus-visible,
+.sp-home-foot.on-plum a:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 3px;
+}
+.sp-home-close-small {
+  max-width: 96ch;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--on-plum-soft);
 }
 @media (min-width: 860px) {
   .sp-home-ways {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--s-8);
+  }
+  .sp-home-close-in {
+    padding-top: var(--s-9);
   }
 }
-.sp-home-ways li {
+
+/* ── the quiet footer ──────────────────────────────────────────────── */
+.sp-home-foot {
+  background: var(--white);
+  color: var(--plum);
+  border-top: var(--rule) solid var(--line);
+}
+.sp-home-foot.on-plum {
+  background: var(--plum);
+  color: var(--white);
+  border-top-color: var(--border-inverse);
+}
+.sp-home-foot-in {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  gap: var(--s-2);
-  padding: var(--s-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  counter-increment: way;
+  gap: var(--s-4);
+  max-width: var(--home-max);
+  margin: 0 auto;
+  padding: var(--s-6) var(--home-gutter) var(--s-8);
 }
-.sp-home-ways .n {
-  font-weight: 600;
-  color: var(--ink);
-}
-.sp-home-ways .n::before {
-  content: counter(way) " ";
-  margin-right: var(--s-1);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
-}
-.sp-home-ways .p {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-.sp-home-ways .f {
-  margin: 0;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: var(--fs-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.sp-home-ways .go {
+.sp-home-foot-brand {
+  display: inline-flex;
+  align-items: center;
   justify-self: start;
+  min-height: 44px;
+  color: inherit;
+}
+.sp-home-foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s-5);
+}
+.sp-home-foot-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  color: var(--accent);
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.sp-home-foot-links a:hover {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
-.sp-home-ways .go:hover {
-  color: var(--accent-strong);
-}
-.sp-home-ways .go:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.sp-home-split {
-  display: grid;
-  gap: var(--s-6);
-  align-items: start;
-}
-@media (min-width: 860px) {
-  .sp-home-split {
-    grid-template-columns: minmax(0, 1fr) 400px;
-    column-gap: var(--s-8);
-  }
-}
-.sp-home-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  margin: 0 0 var(--s-4);
-}
-.sp-home-small {
+.sp-home-foot-fine {
   margin: 0;
-  max-width: var(--measure);
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--ink-faint);
+  max-width: 96ch;
+  font-size: var(--t-small);
+  line-height: 1.5;
+  color: var(--plum-soft);
+}
+.sp-home-foot.on-plum .sp-home-foot-fine {
+  color: var(--on-plum-soft);
 }

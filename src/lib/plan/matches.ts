@@ -1,6 +1,8 @@
 import "server-only";
 
 import { PublicKey } from "@solana/web3.js";
+import { launchPlanNames } from "@/lib/curve/plan-labels";
+import { short } from "@/lib/format";
 import { connection } from "@/lib/solana/connection";
 import { readTxViews } from "@/lib/solana/tx-view";
 import { type Matched, matchedFromLogs } from "./matched";
@@ -11,10 +13,14 @@ export type MatchLine = Matched & {
   readonly signature: string;
   /** The sponsor's name where they made it public (`handlesOf`), else null. */
   readonly sponsorHandle: string | null;
+  /** The launch whose own Plan added it (`lib/curve/launch-plan.ts`), else null. */
+  readonly launch: { readonly pool: string; readonly symbol: string | null } | null;
+  /** Who added it, as a receipt says it: "WILL's trades" for a launch's own Plan, else "@sponsor" or a short address. */
+  readonly by: string;
 };
 
-const g = globalThis as typeof globalThis & { __scripMatches?: Map<string, { at: number; lines: MatchLine[] }> };
-const cache = (g.__scripMatches ??= new Map<string, { at: number; lines: MatchLine[] }>());
+const g = globalThis as typeof globalThis & { __scripMatches2?: Map<string, { at: number; lines: MatchLine[] }> };
+const cache = (g.__scripMatches2 ??= new Map<string, { at: number; lines: MatchLine[] }>());
 /** A match lands seconds after the save it matches, so "none yet" is asked again soon. */
 const NONE_FOR_MS = 15_000;
 const FOUND_FOR_MS = 10 * 60_000;
@@ -35,8 +41,22 @@ export async function matchesFor(receipt: string, writer: string): Promise<Match
     const others = sigs.filter((s) => !s.err && s.signature !== writer).map((s) => s.signature);
     const views = await readTxViews(conn, others);
     const found = views.flatMap((v) => (v ? matchedFromLogs(v.logs).filter((m) => m.receipt === receipt).map((m) => ({ ...m, signature: v.sig })) : []));
-    const handles = await handlesOf([...new Set(found.map((f) => f.sponsor))]).catch(() => new Map<string, string>());
-    const lines = found.map((f) => ({ ...f, sponsorHandle: handles.get(f.sponsor) ?? null })).sort((a, b) => a.at - b.at);
+    const [handles, launches] = await Promise.all([
+      handlesOf([...new Set(found.map((f) => f.sponsor))]).catch(() => new Map<string, string>()),
+      found.length > 0 ? launchPlanNames().catch(() => new Map()) : Promise.resolve(new Map()),
+    ]);
+    const lines = found
+      .map((f) => {
+        const sponsorHandle = handles.get(f.sponsor) ?? null;
+        const launch = launches.get(f.plan) ?? null;
+        return {
+          ...f,
+          sponsorHandle,
+          launch: launch ? { pool: launch.pool, symbol: launch.symbol } : null,
+          by: launch ? launch.label : sponsorHandle ? `@${sponsorHandle}` : short(f.sponsor),
+        };
+      })
+      .sort((a, b) => a.at - b.at);
     cache.set(receipt, { at: Date.now(), lines });
     return lines;
   } catch {

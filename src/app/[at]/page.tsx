@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { LiveBook } from "@/components/app/live-book";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { CutLink } from "@/components/brand/cut-button";
+import { PublicTop } from "@/components/receipt/parts";
 import { OrgPublic } from "@/components/org/org-public";
 import { liveView } from "@/lib/book/live";
 import { readHandle } from "@/lib/book/read-book";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ at: string }> };
 
-/** `/@handle`: a person's register (when they published it) or an organisation's page. */
+/** `/@handle`: a person's savings (when they made them public) or an organisation's page. */
 function slugOf(at: string): string | null {
   const raw = decodeURIComponent(at);
   if (!raw.startsWith("@")) return null;
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const kind = h.ok && h.value ? h.value.kind : null;
   return {
     title: `@${slug}`,
-    description: kind === "org" ? `@${slug} pays in stock through Scrip: people paid, stock delivered, grants vesting, every receipt.` : `Watch USDC arrive at @${slug}'s register and become stock, with a receipt, in seconds.`,
+    description: kind === "org" ? `@${slug} pays in stock through Scrip: people paid, stock delivered, grants vesting, every receipt.` : `@${slug} saves a slice of every payment into stock, in their own wallet, with a receipt each time.`,
   };
 }
 
@@ -53,19 +53,14 @@ export default async function HandlePage({ params }: Params) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
-        </div>
+        <PublicTop cluster={cluster()} />
         {!owner ? (
           <>
             <h1 className="sp-pay-h1">Nobody has @{slug} yet.</h1>
-            <p className="sp-pay-lede">
-              If it is yours, <Link href="/app/rule">open a register</Link> and take it.
-            </p>
+            <p className="sp-pay-lede">If it is yours, start saving and take the name.</p>
+            <CutLink href="/app/rule" inline>
+              Start saving
+            </CutLink>
           </>
         ) : kind === "org" ? (
           await (async () => {
@@ -74,10 +69,11 @@ export default async function HandlePage({ params }: Params) {
           })()
         ) : !row || row.published !== 1 ? (
           <>
-            <h1 className="sp-pay-h1">@{slug} keeps their register private.</h1>
-            <p className="sp-pay-lede">
-              A register is private unless its owner publishes it. <Link href={`/pay/${slug}`}>You can still pay @{slug}.</Link>
-            </p>
+            <h1 className="sp-pay-h1">@{slug} keeps their savings private.</h1>
+            <p className="sp-pay-lede">A person&rsquo;s savings are public only when they say so. You can still pay them.</p>
+            <CutLink href={`/pay/${slug}`} inline>
+              Pay @{slug}
+            </CutLink>
           </>
         ) : (
           await (async () => {
@@ -85,7 +81,7 @@ export default async function HandlePage({ params }: Params) {
             if (!view.ok) return <p className="sp-pay-lede">{view.why}</p>;
             return (
               <>
-                <p className="sp-page-eyebrow">@{slug}, live</p>
+                <p className="sp-label sp-pub-eyebrow">@{slug}, live</p>
                 <LiveBook initial={view.value} mode="public" site={siteUrl()} />
               </>
             );

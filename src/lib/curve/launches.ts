@@ -3,7 +3,7 @@ import { DynamicBondingCurveClient, deriveDammV2PoolAddress, deriveMintMetadata 
 import { type Connection, PublicKey } from "@solana/web3.js";
 import { type Outcome, held, ok } from "@/lib/outcome";
 import { configsOf } from "./deployed";
-import { type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, THRESHOLD, curveQuote } from "./preset";
+import { type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, curveQuote, thresholdRaw as thresholdOf } from "./preset";
 
 /**
  * EVERY LAUNCH ON SCRIP CURVE, READ FROM THE CHAIN. Anyone can launch on a Scrip Curve config, from
@@ -69,7 +69,7 @@ export async function launchesOnChain(conn: Connection, configs = configsOf()): 
   try {
     for (const c of configs) {
       const quote = curveQuote(c.stock);
-      const thresholdRaw = BigInt(Math.round(THRESHOLD[c.kind][c.stock] * 10 ** quote.decimals));
+      const thresholdRaw = thresholdOf(c.kind, c.stock);
       // The pools on this config, in one search. The SDK's getPoolsByConfig makes two: it also asks
       // for Meteora's transfer-hook pools, which a plain config like Scrip's never has, and each
       // search counts against Solana's public endpoint's small budget for them (`limiter.ts`).
@@ -143,7 +143,7 @@ export async function launchAt(conn: Connection, pool: string, configs = configs
     symbol: m?.symbol ?? null,
     uri: m?.uri ?? null,
     quoteReserveRaw: BigInt(state.quoteReserve.toString()),
-    thresholdRaw: BigInt(Math.round(THRESHOLD[c.kind][c.stock] * 10 ** quote.decimals)),
+    thresholdRaw: thresholdOf(c.kind, c.stock),
     activationUnix: Number(state.activationPoint.toString()),
     migrated,
     partnerFeeRaw: BigInt(state.partnerQuoteFee.toString()),

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ pool
     quoteReserveRaw: l.quoteReserveRaw.toString(),
     thresholdRaw: l.thresholdRaw.toString(),
     partnerFeeRaw: l.partnerFeeRaw.toString(),
-    feeBps: l.migrated ? 100 : feeBpsAt(Math.floor(Date.now() / 1000) - l.activationUnix),
+    feeBps: l.migrated ? 100 : feeBpsAt(Math.floor(Date.now() / 1000) - l.activationUnix, l.kind),
     tokensRaw,
     stockRaw,
     creator: l.creator,

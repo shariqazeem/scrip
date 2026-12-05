@@ -1,282 +1,197 @@
 /**
- * app-shell.css — the floating app chrome: a hover-expand rail, a top-centre mode pill, and
- * top-right context pills. Everything here is fixed/floating over the page, so it carries its
- * own styling rather than inheriting a page scope.
+ * app-shell.css — the app's chrome in The Slice: a bar across the bottom of a phone, a plum rail
+ * down the left edge of a computer, a section's two pages as hard-cornered tabs, and the network's
+ * stamp. Everything here is fixed over the page, so it carries its own styling.
  *
  * Every value is a token from src/styles/tokens.css or a dimension. No colour is declared here.
  * All motion rides --dur/--ease, so prefers-reduced-motion collapses it with no media query.
- *
- * Ported from Sage's shell and re-toned for Scrip.
  */
 
-/* When the shell is active (set on <html> by AppShell), give the page room for the fixed
-   top pill and, on narrow screens, the rail.
-   ONE CONTAINER CLASS, not a list of them. Sage enumerated four page containers here and a
-   fifth page shipped sitting under the mode pill; every shelled page in Scrip wears
-   `.sp-page` and there is nothing to keep in sync. */
+/* ── room for the chrome ───────────────────────────────────────────────────────────
+   ONE CONTAINER CLASS, not a list of them: every shelled page wears `.sp-page`. */
 html[data-app-shell="on"] .sp-page {
-  padding-top: 78px;
+  padding-top: 56px;
 }
-@media (max-width: 1180px) {
+html[data-app-shell="on"][data-app-section="teams"] .sp-page,
+html[data-app-shell="on"][data-app-section="launchpad"] .sp-page {
+  padding-top: 88px; /* the section's tabs sit above the page */
+}
+@media (max-width: 1240px) {
   html[data-app-shell="on"] .sp-page {
-    padding-left: 84px;
-    padding-right: 24px;
+    padding-left: 96px; /* the rail is 64 wide */
+    padding-right: 32px;
   }
 }
 @media (max-width: 720px) {
-  html[data-app-shell="on"] .sp-page {
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-bottom: 92px; /* room for the mobile bottom rail */
+  html[data-app-shell="on"] .sp-page,
+  html[data-app-shell="on"][data-app-section="teams"] .sp-page,
+  html[data-app-shell="on"][data-app-section="launchpad"] .sp-page {
+    padding-top: 28px;
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+    /* nothing runs under the bar */
+    padding-bottom: calc(64px + 32px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* ── the hover-expand rail ─────────────────────────────────────────────────────────── */
+/* ── a computer: the plum rail ─────────────────────────────────────────────────────── */
 .app-rail {
   position: fixed;
-  left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 0;
+  top: 0;
+  bottom: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
-  width: 60px;
-  /* Never taller than the window: on a short one the card scrolls inside itself. */
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
-  transition: width var(--dur-2) var(--ease-out);
+  width: 64px;
+  padding: var(--s-3) 0;
+  background: var(--surface-inverse);
+  color: var(--ink-inverse-muted);
+  overflow: hidden;
+  transition: width var(--dur-2) var(--ease-slide);
 }
 .app-rail:hover,
-.app-rail.is-expanded {
-  width: 236px;
+.app-rail:focus-within {
+  width: 232px;
 }
-.app-rail-card,
-.app-rail-pill {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-float);
-  overflow: hidden;
-}
-.app-rail-card {
-  padding: var(--s-2);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.app-rail-list {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
-.app-rail-card::-webkit-scrollbar {
+.app-rail-list::-webkit-scrollbar {
   display: none;
 }
-.app-rail-pill {
-  flex: none;
+.app-rail-group {
+  padding: var(--s-2) 0;
+  border-top: var(--rule) solid var(--border-inverse);
+}
+.app-rail-group:first-child {
+  border-top: 0;
 }
 .app-rail-brand,
 .app-rail-item {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  height: 40px;
-  padding: 0 11px;
-  border-radius: var(--r-md);
-  color: var(--ink-muted);
+  width: 232px; /* the open width: words never reflow as the rail widens */
+  height: 44px;
+  color: var(--ink-inverse-muted);
   text-decoration: none;
   white-space: nowrap;
-  font-size: 0.9375rem;
-  font-weight: 500;
+  font-size: var(--t-body);
+  font-weight: 600;
   transition:
-    background var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
+    background var(--dur-1) var(--ease-cut),
+    color var(--dur-1) var(--ease-cut);
 }
-.app-rail-brand {
-  color: var(--ink);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin-bottom: 4px;
-}
-.app-rail-brand svg,
-.app-rail-item svg {
+.app-rail-ic {
   flex: none;
-}
-.app-rail-item:hover {
-  background: var(--bg);
-  color: var(--ink);
-}
-.app-rail-item.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-/* Keyboard focus is visible and in the accent, on every focusable thing the shell renders. */
-.app-rail-brand:focus-visible,
-.app-rail-item:focus-visible,
-.app-rail-pill:focus-visible,
-.mode-seg:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* the bottom identity pill */
-.app-rail-pill {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  height: 52px;
-  padding: 0 13px;
-  color: var(--ink-muted);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  font-family: inherit;
-  text-decoration: none;
-  width: 100%;
-  text-align: left;
-  transition:
-    border-color var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out);
-}
-.app-rail-pill:hover {
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
-.app-rail-pill svg {
-  flex: none;
-}
-.app-rail-avatar {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-pill);
-  background: var(--ink);
-  color: var(--accent-ink);
   display: grid;
   place-items: center;
+  width: 64px;
+  height: 44px;
+}
+.app-rail-brand {
+  height: 52px;
+  margin-bottom: var(--s-2);
+  color: var(--ink-inverse);
+  font-size: 22px;
+  font-weight: var(--weight-figure);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--track-figure);
+}
+.app-rail-item:hover {
+  background: var(--surface-inverse-raised);
+  color: var(--ink-inverse);
+}
+/* The page you are on is the cut's colour, with plum on it. */
+.app-rail-item.on {
+  background: var(--select);
+  color: var(--select-ink);
+  --mark-slice: var(--paper); /* the mark on the cut: plum slab, white slice */
+}
+.app-rail-brand:focus-visible,
+.app-rail-item:focus-visible {
+  outline: 2px solid var(--ink-inverse);
+  outline-offset: -3px;
+}
+.app-rail-label {
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-cut);
+}
+.app-rail:hover .app-rail-label,
+.app-rail:focus-within .app-rail-label {
+  opacity: 1;
+}
+.app-rail-user {
+  flex: none;
+  margin-top: var(--s-2);
+  height: 52px;
+  border-top: var(--rule) solid var(--border-inverse);
 }
 .app-rail-user .app-rail-label {
   display: flex;
   flex-direction: column;
   line-height: 1.25;
 }
-.app-rail-user .mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono);
-  letter-spacing: var(--tracking-mono);
+.app-rail-user .addr {
+  font-family: var(--font-code);
+  font-size: var(--t-small);
+  color: var(--ink-inverse);
 }
-.app-rail-user .app-rail-sub {
-  font-size: 0.6875rem;
-  color: var(--ink-faint);
-  font-weight: 500;
-}
-
-/* labels fade + reveal as the rail widens (the card's overflow clips them collapsed) */
-.app-rail-label {
-  opacity: 0;
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-.app-rail:hover .app-rail-label,
-.app-rail.is-expanded .app-rail-label {
-  opacity: 1;
-}
-
-/* ── grouped nav ───────────────────────────────────────────────────────────────────
-   Collapsed, the rail is still a plain icon column: the heading rides the same reveal as
-   every other label and reserves no height, so nothing shifts when the rail opens. */
-.app-rail-group {
-  display: contents;
-}
-.app-rail-grouplabel {
-  display: block;
-  height: 0;
-  overflow: hidden;
-  font-size: 0.625rem;
+.app-rail-sub {
+  font-size: var(--t-label);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-  padding-left: 0.15rem;
-  transition:
-    height var(--dur-1) var(--ease-out),
-    opacity var(--dur-1) var(--ease-out);
-}
-.app-rail:hover .app-rail-grouplabel,
-.app-rail.is-expanded .app-rail-grouplabel {
-  height: 1.5rem;
-  padding-top: 0.6rem;
-}
-/* The first group's heading sits directly under the mark and needs no extra air. */
-.app-rail-group:first-of-type .app-rail-grouplabel {
-  padding-top: 0.25rem;
+  color: var(--ink-inverse-muted);
 }
 
-/* ── top-centre mode pill ──────────────────────────────────────────────────────────── */
-/* A paper scrim behind the pill, so on a phone mid-scroll the page's text fades under the
-   pill instead of colliding with it. Measured on the predecessor at 375px: addresses ran
-   under the pill with bare page visible above them. */
-.mode-scrim {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 64px;
-  z-index: 59;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--bg) 40%, transparent);
-}
-@media (min-width: 721px) {
-  .mode-scrim {
-    display: none;
-  }
-}
+/* ── a section's pages: two hard-cornered tabs, the one you are on in the cut's colour ── */
 .mode-pill {
   position: fixed;
-  top: 16px;
+  top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 61;
+  z-index: 59;
   display: inline-flex;
-  padding: 4px;
-  gap: 2px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  box-shadow: var(--shadow-sm);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
 }
 .mode-seg {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 18px;
-  border-radius: var(--r-pill);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink-muted);
+  min-height: 44px;
+  padding: 0 var(--s-5);
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--ink);
   text-decoration: none;
-  transition:
-    color var(--dur-1) var(--ease-out),
-    background var(--dur-1) var(--ease-out),
-    box-shadow var(--dur-1) var(--ease-out);
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease-cut);
+}
+.mode-seg + .mode-seg {
+  border-left: var(--rule) solid var(--plum);
 }
 .mode-seg:hover {
-  color: var(--ink);
+  background: var(--mist);
 }
 .mode-seg.on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-sm);
+  background: var(--select);
+  color: var(--select-ink);
+}
+.mode-seg:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
 }
 
-/* ── top-right context pills ───────────────────────────────────────────────────────── */
+/* ── the network's stamp, top right ────────────────────────────────────────────────── */
 .ctx-pills {
   position: fixed;
   top: 20px;
-  right: 20px;
-  z-index: 60;
+  right: 24px;
+  z-index: 59;
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
@@ -284,230 +199,256 @@ html[data-app-shell="on"] .sp-page {
 .ctx-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--ink-muted);
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--paper);
+  border: var(--rule) solid var(--plum);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--plum);
   white-space: nowrap;
 }
-/* The dot is the accent, never green: green means a payment settled, and a network light is
-   not a money outcome. A non-mainnet build wears --warn, which is what "real on-chain and
-   worth nothing" looks like. */
+/* A square, in plum, never green: green means a payment settled. */
 .ctx-dot {
+  flex: none;
   width: 6px;
   height: 6px;
-  border-radius: var(--r-pill);
-  background: var(--accent);
-  flex: none;
+  background: var(--plum);
 }
+/* A test network, or mainnet paused: calm, on mist. */
 .ctx-pill.is-test {
   color: var(--warn);
-  border-color: var(--warn-border);
+  border-color: var(--warn);
   background: var(--warn-soft);
 }
 .ctx-pill.is-test .ctx-dot {
   background: var(--warn);
 }
 
-/* ── mobile: the rail becomes a floating bottom bar ────────────────────────────────── */
-@media (max-width: 720px) {
-  .app-rail {
-    left: 50%;
-    top: auto;
-    bottom: 14px;
-    transform: translateX(-50%);
-    flex-direction: row;
-    width: auto !important;
-    align-items: center;
-    gap: var(--s-2);
-  }
-  .app-rail-card {
-    flex-direction: row;
-    gap: 2px;
-    border-radius: var(--r-pill);
-    /* THE SAFETY NET, not the layout. The bar is sized to fit a 375px phone outright; this
-       keeps a 320px one scrollable instead of silently clipping a destination off the edge. */
-    max-width: calc(100vw - 20px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .app-rail-card::-webkit-scrollbar {
-    display: none;
-  }
-  .app-rail-brand,
-  .app-rail .app-rail-label {
-    display: none; /* icons only on the mobile bar */
-  }
-  .app-rail-item {
-    height: 44px;
-    width: 44px;
-    justify-content: center;
-    padding: 0;
-  }
-  /* The identity pill leaves the mobile bar. Seven 44px destinations plus a 44px pill
-     measured 376px against a 375px viewport, and the pill was the thing clipped off the
-     edge. Signing in belongs on the book anyway — that is where both doors live, and a
-     phone-sized bar should carry destinations, not an account control. */
-  .app-rail-pill.app-rail-user {
-    display: none;
-  }
-  .ctx-pills {
-    display: none; /* the mode pill owns the top on mobile; the network shows in-page */
-  }
-}
-
-/* ── the phone tabs ───────────────────────────────────────────────────────────────── */
-/* On a computer the rail carries its labels on hover, so the tab words, the More button and
-   its sheet exist only on a phone. */
-.app-rail-tab,
-.app-rail-sheet {
-  display: none;
-}
-.app-rail-item.app-rail-more {
+/* ── a phone: the bar, and More ────────────────────────────────────────────────────── */
+.app-bar,
+.app-more,
+.app-more-scrim {
   display: none;
 }
 @media (max-width: 720px) {
-  /* The bar is the navigation on a phone; the mode pill above would be the same three doors
-     a second time, over the page's own title. */
+  .app-rail,
   .mode-pill,
-  .mode-scrim {
-    display: none;
+  .ctx-pills {
+    display: none; /* the bar is the navigation; the network shows in-page */
   }
-  html[data-app-shell="on"] .sp-page {
-    padding-top: 28px;
+
+  .app-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 62;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.35fr 1fr 1fr;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--paper);
+    border-top: var(--rule) solid var(--plum);
   }
-  .app-rail-card {
-    border-radius: var(--r-lg);
-    padding: 4px;
-  }
-  .app-rail-item.is-desk {
-    display: none;
-  }
-  .app-rail-item.is-tab,
-  .app-rail-item.app-rail-more {
+  .app-bar-tab {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    width: auto;
-    min-width: 60px;
-    height: 54px;
-    padding: 0 6px;
-  }
-  .app-rail-item.app-rail-more {
-    font: inherit;
-    color: var(--ink-muted);
-    background: transparent;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
     border: 0;
+    background: none;
+    font: inherit;
+    color: var(--plum-soft);
+    text-decoration: none;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .app-rail-item.app-rail-more.on {
-    background: var(--accent-soft);
-    color: var(--accent);
+  .app-bar-ic {
+    display: grid;
+    place-items: center;
+    height: 22px;
   }
-  .app-rail-tab {
-    display: block;
-    font-size: 0.6875rem;
+  .app-bar-word {
+    font-size: var(--t-label);
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
   }
-  .app-rail-sheet {
-    display: grid;
-    gap: var(--s-1);
-    max-height: calc(100vh - 120px);
-    max-height: calc(100dvh - 120px);
-    overflow-y: auto;
-    position: fixed;
-    bottom: 88px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 61;
-    width: min(340px, calc(100vw - 32px));
-    padding: var(--s-2);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-float);
+  /* The centre tab is the mark, and always reads at full strength: it is the product. */
+  .app-bar-tab.is-mark {
+    color: var(--plum);
   }
-  .app-rail-sheet-link {
-    display: flex;
+  .app-bar-tab.is-mark .app-bar-word {
+    font-weight: 700;
+  }
+  /* Where you are: full plum, and a short bar in the cut's colour over the tab. */
+  .app-bar-tab.on {
+    color: var(--plum);
+  }
+  .app-bar-tab.on .app-bar-word {
+    font-weight: 700;
+  }
+  .app-bar-tab.on::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--rule) * -1);
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    transform: translateX(-50%);
+    background: var(--cut);
+  }
+  .app-bar-tab:focus-visible {
+    outline: 2px solid var(--plum);
+    outline-offset: -4px;
+  }
+
+  /* More: the page dims, and a sheet stands on the bar. */
+  .app-more-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border: 0;
+    padding: 0;
+    background: var(--scrim);
+    cursor: default;
+  }
+  .app-more {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 61;
+    max-height: calc(100vh - 64px - 48px);
+    max-height: calc(100dvh - 64px - 48px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    padding: var(--s-3) var(--gutter) var(--s-4);
+    background: var(--paper);
+    border-top: var(--rule) solid var(--plum);
+    animation: app-more-up var(--dur-2) var(--ease-slide);
+  }
+  @keyframes app-more-up {
+    from {
+      transform: translateY(24px);
+    }
+    to {
+      transform: none;
+    }
+  }
+  .app-more-grab {
+    display: block;
+    width: 48px;
+    height: 5px;
+    margin: 0 auto var(--s-2);
+    background: var(--plum);
+  }
+  .app-more-main,
+  .app-more-rest {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .app-more-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "t go" "d go";
     align-items: center;
-    gap: var(--s-3);
-    min-height: 48px;
-    padding: 0 var(--s-3);
-    border-radius: var(--r-md);
-    color: var(--ink);
-    font-weight: 500;
+    row-gap: 2px;
+    min-height: 68px;
+    padding: var(--s-3) 0;
+    border-bottom: var(--rule) solid var(--line);
+    color: var(--plum);
     text-decoration: none;
   }
-  .app-rail-sheet-link.on {
-    background: var(--accent-soft);
-    color: var(--accent);
+  .app-more-row .t {
+    grid-area: t;
+    font-size: 22px;
+    line-height: 1.1;
+    font-weight: var(--weight-figure);
+    font-stretch: var(--stretch-wide);
+    letter-spacing: var(--track-figure);
   }
-  .app-rail-sheet-link:focus-visible,
-  .app-rail-item.app-rail-more:focus-visible {
-    outline: 2px solid var(--accent);
+  .app-more-row .d {
+    grid-area: d;
+    font-size: var(--t-body);
+    color: var(--plum-soft);
+  }
+  .app-more-row .go {
+    grid-area: go;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  /* The section you are in: its title stands on the cut's colour. */
+  .app-more-row.on .t {
+    justify-self: start;
+    padding: 2px 6px;
+    margin-left: -6px;
+    background: var(--cut);
+  }
+  .app-more-row:focus-visible,
+  .app-more-rest a:focus-visible {
+    outline: 2px solid var(--plum);
     outline-offset: 2px;
   }
-  .app-rail-sheet-who {
-    margin: var(--s-2) var(--s-3) var(--s-1);
-    font-size: var(--fs-caption);
-    color: var(--ink-muted);
+  .app-more-rest {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s-5);
+    padding-top: var(--s-2);
   }
-  .app-rail-sheet-who a {
-    color: var(--accent);
+  .app-more-rest a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: var(--t-body);
+    font-weight: 700;
+    color: var(--plum);
+    text-decoration: underline;
+    text-decoration-thickness: var(--rule);
+    text-underline-offset: 3px;
+  }
+  .app-more-rest a.on {
+    text-decoration: none;
+    background: var(--cut);
+    padding: 0 6px;
+  }
+  .app-more-who {
+    margin: var(--s-1) 0 0;
+    font-size: var(--t-small);
+    color: var(--plum-soft);
+  }
+  .app-more-who .addr {
+    font-family: var(--font-code);
+    color: var(--plum);
+  }
+  .app-more-who a {
+    color: var(--plum);
+    font-weight: 700;
   }
 }
 
-/* PRINT: the shell is chrome, never content. A printed receipt must not carry a Book/Pay pill
-   over its title or a network chip in its corner. */
+/* PRINT: the shell is chrome, never content. */
 @media print {
+  .app-rail,
+  .app-bar,
+  .app-more,
+  .app-more-scrim,
   .mode-pill,
-  .ctx-pills,
-  .app-rail {
+  .ctx-pills {
     display: none !important;
   }
   html[data-app-shell="on"] .sp-page {
     padding-top: 0 !important;
-  }
-}
-
-/* The More sheet's group headings: the same four groups as the rail, so a phone finds the same doors. */
-.app-rail-sheet-group {
-  display: grid;
-}
-.app-rail-sheet-head {
-  margin: var(--s-2) var(--s-3) var(--s-1);
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
-}
-
-/* On a phone the bottom bar carries your savings' doors, so the pill stays hidden there; For teams
-   and the Launchpad are one entry in More, so inside them the pill is how a phone finds their pages. */
-@media (max-width: 720px) {
-  html[data-app-section="teams"] .mode-pill,
-  html[data-app-section="launchpad"] .mode-pill {
-    display: inline-flex;
-    max-width: calc(100vw - 32px);
-  }
-  html[data-app-section="teams"] .mode-seg,
-  html[data-app-section="launchpad"] .mode-seg {
-    white-space: nowrap;
-  }
-  html[data-app-section="teams"] .mode-scrim,
-  html[data-app-section="launchpad"] .mode-scrim {
-    display: block;
-  }
-  html[data-app-shell="on"][data-app-section="teams"] .sp-page,
-  html[data-app-shell="on"][data-app-section="launchpad"] .sp-page {
-    padding-top: 78px;
   }
 }

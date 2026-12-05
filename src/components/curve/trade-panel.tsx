@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Keypair } from "@solana/web3.js";
+import { CutButton, CutLink } from "@/components/brand/cut-button";
 import { walletBrowseLinks } from "@/components/save/wallets";
 import { type Connected, signAndRelay, useCurveWallet } from "./wallet-flow";
+import { CURVE_SAVERS } from "@/lib/paused";
 
-type Live = { tokensRaw: string | null; stockRaw: string | null; feeBps: number; quoteReserveRaw: string; thresholdRaw: string; migrated: boolean; creator: string; creatorWaitingRaw: string | null; kind: "public" | "demonstration" };
+type Live = { tokensRaw: string | null; stockRaw: string | null; feeBps: number; quoteReserveRaw: string; thresholdRaw: string; migrated: boolean; creator: string; creatorWaitingRaw: string | null; kind: string };
 
 const BUYS = [5, 25, 100] as const;
 const SELLS = [25, 50, 100] as const;
@@ -21,7 +23,8 @@ const units = (raw: string | null | undefined, decimals: number, dp: number) => 
  * trade lands or the curve changes, so nobody has to reload to see 100%.
  *
  * A FULL CURVE cannot be traded: it graduates. Meteora's own service graduates a stock-priced
- * curve worth $750 or more by itself; a smaller one (a demonstration) waits for anyone to do it,
+ * curve worth $750 or more by itself; a smaller one (a demonstration, or a first-preset curve whose
+ * stock has fallen since 10 October) waits for anyone to do it,
  * so the panel offers exactly that, in one approval, instead of a buy that would be refused.
  */
 export function TradePanel({
@@ -31,6 +34,7 @@ export function TradePanel({
   stockName,
   cluster,
   kind,
+  savers,
   full,
   migrated,
 }: {
@@ -39,7 +43,10 @@ export function TradePanel({
   stock: string;
   stockName: string;
   cluster: string;
-  kind: "public" | "demonstration";
+  /** The launch's config kind (`CurveKind`): a string here so the preset's SDK stays out of the browser. */
+  kind: string;
+  /** Whether savers share this launch's fees (not when its launcher kept them all). */
+  savers: boolean;
   full: boolean;
   migrated: boolean;
 }) {
@@ -190,12 +197,12 @@ export function TradePanel({
   const waiting = mine && live?.creatorWaitingRaw ? BigInt(live.creatorWaitingRaw) : 0n;
   const launcherRow = mine ? (
     <div className="sp-cv-mine">
-      <span className="k">{live?.kind === "demonstration" ? "Your position's share of the fees" : "Your share of the fees"}</span>
+      <span className="k">{live?.kind === "demonstration" && CURVE_SAVERS ? "Your position's share of the fees" : "Your share of the fees"}</span>
       <span className="v">{waiting > 0n ? `${units(waiting.toString(), 8, 6)} ${stockName} waiting` : "none waiting yet"}</span>
       {waiting > 0n ? (
-        <button type="button" className="sp-btn" disabled={busy} onClick={() => claim(connected)}>
-          {phase === "building" ? "Preparing…" : phase === "signing" ? "Waiting for your wallet…" : live?.kind === "demonstration" ? "Send it to savers" : "Claim to your wallet"}
-        </button>
+        <CutButton quiet small inline disabled={busy} onClick={() => claim(connected)}>
+          {phase === "building" ? "Preparing…" : phase === "signing" ? "Waiting for your wallet…" : live?.kind === "demonstration" && CURVE_SAVERS ? "Send it to savers" : "Claim to your wallet"}
+        </CutButton>
       ) : null}
     </div>
   ) : null;
@@ -205,19 +212,20 @@ export function TradePanel({
       <div className="sp-cv-trade">
         <p className="sp-cv-full">The curve is full.</p>
         <p className="sp-cv-note">
-          {kind === "public"
-            ? `Meteora's own service graduates a stock-priced curve this size by itself, into a Meteora DAMM v2 pool where trading continues, usually within minutes. Until it does, anyone can graduate it here: your wallet pays about 0.025 SOL for the new pool's accounts.`
+          {kind !== "demonstration"
+            ? `Meteora's own service graduates a stock-priced curve worth $750 or more by itself, into a Meteora DAMM v2 pool where trading continues, usually within minutes. Until it does, anyone can graduate it here: your wallet pays about 0.025 SOL for the new pool's accounts.`
             : `A demonstration is smaller than the $750 Meteora's own service graduates by itself, so anyone can graduate it here, in one approval: your wallet pays about 0.025 SOL for the new pool's accounts.`}{" "}
-          Every position in the new pool is locked for good, and its fees keep reaching savers.
+          Every position in the new pool is locked for good{savers ? ", and its fees keep reaching savers" : ""}.
         </p>
         {phase === "wallet" && !connected ? (
           wallets.length > 0 ? (
             <div className="sp-cv-wallets">
               {wallets.map((w) => (
-                <button
+                <CutButton
                   key={w.name}
-                  type="button"
-                  className="sp-btn"
+                  quiet
+                  small
+                  inline
                   onClick={async () => {
                     const c = await choose(w);
                     if (typeof c === "string") return setWhy(c || null);
@@ -225,15 +233,15 @@ export function TradePanel({
                   }}
                 >
                   {w.name}
-                </button>
+                </CutButton>
               ))}
             </div>
           ) : (
             <div className="sp-cv-wallets">
               {walletBrowseLinks(typeof window === "undefined" ? "https://scrip.work/curve" : window.location.href).map((l) => (
-                <a key={l.name} className="sp-btn" href={l.href}>
+                <CutLink key={l.name} quiet small inline href={l.href}>
                   Open in {l.name}
-                </a>
+                </CutLink>
               ))}
             </div>
           )
@@ -241,9 +249,9 @@ export function TradePanel({
         {launcherRow}
         {why ? <p className="sp-cv-err">{why}</p> : null}
         {done ? <p className="sp-cv-done">{done}</p> : null}
-        <button type="button" className="sp-btn is-primary" disabled={busy} onClick={() => graduate(connected)}>
-          {phase === "building" ? "Preparing the graduation…" : phase === "signing" ? "Waiting for your wallet…" : !connected ? "Connect a wallet to graduate it" : `Graduate ${symbol}`}
-        </button>
+        <CutButton disabled={busy} onClick={() => graduate(connected)}>
+          {phase === "building" ? "Preparing the graduation…" : phase === "signing" ? "Waiting for your wallet…" : !connected ? "Connect a wallet" : `Graduate ${symbol}`}
+        </CutButton>
       </div>
     );
   }
@@ -260,11 +268,18 @@ export function TradePanel({
 
       {tab === "buy" ? (
         <>
+          <div className="sp-cv-pay">
+            <span className="k">You pay</span>
+            <span className="v">
+              ${usd.toFixed(2)} <small>USDC</small>
+            </span>
+          </div>
           <div className="sp-cv-amounts">
             {BUYS.map((a) => (
               <button
                 key={a}
                 type="button"
+                aria-pressed={usd === a && !other}
                 className={`sp-cv-amount${usd === a && !other ? " is-on" : ""}`}
                 onClick={() => {
                   setUsd(a);
@@ -275,8 +290,7 @@ export function TradePanel({
               </button>
             ))}
             <input
-              className="sp-cv-input mono"
-              style={{ width: 120, height: 40 }}
+              className="sp-cv-input is-amount"
               aria-label="Another amount, in dollars"
               inputMode="decimal"
               placeholder="$ other"
@@ -297,9 +311,15 @@ export function TradePanel({
         </>
       ) : (
         <>
+          <div className="sp-cv-pay">
+            <span className="k">You sell</span>
+            <span className="v">
+              {share}% <small>of your {symbol}</small>
+            </span>
+          </div>
           <div className="sp-cv-amounts">
             {SELLS.map((p) => (
-              <button key={p} type="button" className={`sp-cv-amount${share === p ? " is-on" : ""}`} onClick={() => setShare(p)}>
+              <button key={p} type="button" aria-pressed={share === p} className={`sp-cv-amount${share === p ? " is-on" : ""}`} onClick={() => setShare(p)}>
                 {p}%
               </button>
             ))}
@@ -320,10 +340,11 @@ export function TradePanel({
         wallets.length > 0 ? (
           <div className="sp-cv-wallets">
             {wallets.map((w) => (
-              <button
+              <CutButton
                 key={w.name}
-                type="button"
-                className="sp-btn"
+                quiet
+                small
+                inline
                 onClick={async () => {
                   const c = await choose(w);
                   if (typeof c === "string") return setWhy(c || null);
@@ -331,15 +352,15 @@ export function TradePanel({
                 }}
               >
                 {w.name}
-              </button>
+              </CutButton>
             ))}
           </div>
         ) : (
           <div className="sp-cv-wallets">
             {walletBrowseLinks(typeof window === "undefined" ? "https://scrip.work/curve" : window.location.href).map((l) => (
-              <a key={l.name} className="sp-btn" href={l.href}>
+              <CutLink key={l.name} quiet small inline href={l.href}>
                 Open in {l.name}
-              </a>
+              </CutLink>
             ))}
           </div>
         )
@@ -349,9 +370,9 @@ export function TradePanel({
       {why ? <p className="sp-cv-err">{why}</p> : null}
       {done ? <p className="sp-cv-done">{done}</p> : null}
 
-      <button type="button" className="sp-btn is-primary" disabled={busy} onClick={() => go(connected)}>
-        {phase === "swapping" ? `1 of 2: $${usd} into ${stockName}…` : phase === "building" ? "Preparing…" : phase === "signing" ? "Waiting for your wallet…" : !connected ? "Connect a wallet" : tab === "buy" ? `Buy $${usd} of ${symbol}` : `Sell ${share}% of your ${symbol}`}
-      </button>
+      <CutButton disabled={busy} onClick={() => go(connected)}>
+        {phase === "swapping" ? `1 of 2: $${usd} into ${stockName}…` : phase === "building" ? "Preparing…" : phase === "signing" ? "Waiting for your wallet…" : !connected ? "Connect a wallet" : tab === "buy" ? `Buy ${symbol}` : `Sell ${symbol}`}
+      </CutButton>
     </div>
   );
 }

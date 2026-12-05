@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ScripMark } from "@/components/brand/scrip-mark";
+import { CutLink } from "@/components/brand/cut-button";
+import { PublicTop } from "@/components/receipt/parts";
 import { StubFromArrival } from "@/components/stub/from-row";
 import { dateUTC } from "@/lib/format";
 import { loadMoment } from "./load";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 /**
- * A MOMENT, SHAREABLE. One line, the stub that crossed it, and the register it belongs to.
+ * A MOMENT, SHAREABLE. One line, the receipt that crossed it, and the savings it belongs to.
  * Understated by design: the milestone is a fact the chain already holds, not a prize.
  */
 export default async function MomentPage({ params }: Params) {
@@ -33,14 +34,8 @@ export default async function MomentPage({ params }: Params) {
   return (
     <main className="sp-pay">
       <div className="sp-pay-col">
-        <div className="sp-pay-top">
-          <Link href="/" className="sp-pay-brand" aria-label="Scrip">
-            <ScripMark size={20} />
-            Scrip
-          </Link>
-          <span className="mono">{cluster() === "mainnet-beta" ? "Solana" : cluster()}</span>
-        </div>
-        <p className="sp-page-eyebrow">
+        <PublicTop cluster={cluster()} />
+        <p className="sp-label sp-pub-eyebrow">
           <Link href={`/@${slug}`}>@{slug}</Link> · {dateUTC(milestone.atUnix)}
         </p>
         <h1 className="sp-pay-h1">{milestone.line}</h1>
@@ -50,10 +45,13 @@ export default async function MomentPage({ params }: Params) {
             <StubFromArrival a={arrival} handle={slug} compact={false} showHeld />
           </div>
         ) : null}
-        <p className="sp-fact-note">
-          <Link href={`/receipt/${milestone.sig}`}>Open the receipt</Link> that crossed it, or{" "}
-          <Link href={`/@${slug}`}>watch @{slug}&rsquo;s register</Link>. Every figure here is read from the chain.
-        </p>
+        <div className="sp-pub-actions">
+          <CutLink href={`/receipt/${milestone.sig}`} inline>
+            Open the receipt
+          </CutLink>
+          <Link href={`/@${slug}`}>See @{slug}&rsquo;s savings</Link>
+        </div>
+        <p className="sp-pub-note">Every figure here is read from the chain.</p>
       </div>
     </main>
   );

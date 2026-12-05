@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { wroteReceipt, writerAmong } from "@/lib/book/read-receipt";
-import { type SignatureSource, cursorAfter, signaturesSince } from "./indexer";
+import { type SignatureSource, closedBooks, cursorAfter, signaturesSince, slugsToFree } from "./indexer";
 
 /** A program's history, newest first, served the way getSignaturesForAddress serves it. */
 function history(n: number) {
@@ -61,5 +61,27 @@ describe("a receipt is filed under the transaction that wrote it", () => {
     ];
     expect(writerAmong(newestFirst, 100n)).toBe("wrote");
     expect(writerAmong(newestFirst, 99n)).toBeNull();
+  });
+});
+
+describe("a savings record closed on chain stops saving in the cache", () => {
+  it("turns off only the records the chain no longer lists, and nothing on an empty listing", () => {
+    expect(closedBooks(["Founder", "Demo", "Scrip"], ["Scrip", "Launcher"])).toEqual(["Founder", "Demo"]);
+    expect(closedBooks(["Scrip"], ["Scrip"])).toEqual([]);
+    expect(closedBooks(["Scrip"], [])).toEqual([]);
+  });
+});
+
+describe("a handle moves with its register", () => {
+  it("frees a handle only from a closed register whose handle another owner holds now", () => {
+    const old = { owner: "Founder", pda: "OldBook", slug: "shariq" };
+    const reopened = { owner: "Founder", pda: "NewBook", slug: "shariq" };
+    const taken = { owner: "Someone", pda: "TheirBook", slug: "shariq" };
+    // The same owner re-opening takes over its own row; nothing to free.
+    expect(slugsToFree([old], [reopened])).toEqual([]);
+    // Another owner holding the handle now frees the closed row's name.
+    expect(slugsToFree([old], [taken])).toEqual([old]);
+    // A row still on chain is never touched.
+    expect(slugsToFree([taken], [taken])).toEqual([]);
   });
 });

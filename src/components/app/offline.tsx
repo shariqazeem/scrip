@@ -38,8 +38,8 @@ export function OfflineNotice({ at }: { at: number }) {
   return (
     <p className="sp-live-why" role="status">
       {offline
-        ? `No network. This is your register as this browser last read it, at ${when}. Nothing has been lost; the chain is the record, and it will catch up when you are back.`
-        : `Solana's endpoint is not answering reads right now. This is the register as it was last read, at ${when}; the figures below are that moment, not this one.`}
+        ? `No network. These are your savings as this browser last read them, at ${when}. Nothing is lost; this page catches up when you are back.`
+        : `Solana could not be read just now. These are your savings as last read, at ${when}; the figures are that moment, not this one.`}
     </p>
   );
 }
@@ -69,7 +69,7 @@ export function InstallPrompt() {
   if (hidden || !evt) return null;
   return (
     <p className="sp-fact-note">
-      Scrip can sit on your home screen and open straight to this register.{" "}
+      Scrip can sit on your home screen and open straight to your savings.{" "}
       <button
         type="button"
         className="sp-linkish"

@@ -1,5 +1,5 @@
 import { PublicKey } from "@solana/web3.js";
-import { SCRIP_PROGRAM_ID } from "@/lib/solana/program";
+import { FIRST_PROGRAM_ID } from "@/lib/solana/program";
 
 /**
  * HOW A SAVE IS KNOWN — two marks, both in the transaction, both public.
@@ -14,11 +14,12 @@ import { SCRIP_PROGRAM_ID } from "@/lib/solana/program";
  *                listed by `getSignaturesForAddress(address)`, so anybody can enumerate every
  *                save ever made through Scrip from this one key, without Scrip's database.
  *
- * The mark is a program address of Scrip's program with the seed "save": off the curve, so
- * nobody holds a key for it, and derived from Scrip's own id, so a stranger can recompute
- * it. The seed is reserved; no account of the program may ever use it.
+ * The mark is a program address of Scrip's first program with the seed "save": off the curve,
+ * so nobody holds a key for it, and derived from Scrip's own first id, so a stranger can
+ * recompute it. It stays derived from that id after the redeploy (`FIRST_PROGRAM_ID`), so every
+ * save, before and after, is listed under the same key.
  */
 export const SAVE_MEMO = "scrip:save:v1";
 export const SAVE_MARK_SEED = "save";
 
-export const SAVE_MARK: PublicKey = PublicKey.findProgramAddressSync([Buffer.from(SAVE_MARK_SEED)], SCRIP_PROGRAM_ID)[0];
+export const SAVE_MARK: PublicKey = PublicKey.findProgramAddressSync([Buffer.from(SAVE_MARK_SEED)], FIRST_PROGRAM_ID)[0];

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { USDC_MINT, defaultAsset, offeredAssets } from "@/lib/assets/registry";
 import { MEMO_PROGRAM_ID } from "@/lib/intake/memo";
 import { fromBase58, toBase58 } from "@/lib/solana/base58";
-import { SCRIP_PROGRAM_ID } from "@/lib/solana/program";
+import { FIRST_PROGRAM_ID } from "@/lib/solana/program";
 import type { TxView } from "@/lib/solana/tx-view";
 import { MIN_SAVE_USDC, fillableChips, parseSaveUsd, suggestSave } from "./amount";
 import { inflowFrom, mintDeltas } from "./balances";
@@ -179,8 +179,9 @@ describe("a save, read from its transaction alone", () => {
 });
 
 describe("the mark and the memo", () => {
-  it("is Scrip's program address for the seed \"save\", and the memo is versioned", () => {
-    expect(SAVE_MARK.toBase58()).toBe(PublicKey.findProgramAddressSync([Buffer.from("save")], SCRIP_PROGRAM_ID)[0].toBase58());
+  it("is Scrip's first program's address for the seed \"save\", kept after the redeploy, and the memo is versioned", () => {
+    // Derived from the first program, so every save before and after the redeploy is under one key.
+    expect(SAVE_MARK.toBase58()).toBe(PublicKey.findProgramAddressSync([Buffer.from("save")], FIRST_PROGRAM_ID)[0].toBase58());
     expect(SAVE_MARK.toBase58()).toBe("5xh4j7jt3ytCksSbiZXbuFowmqaPZGfMPcrM2mx4Ebkd");
     expect(PublicKey.isOnCurve(SAVE_MARK.toBytes())).toBe(false);
     expect(SAVE_MEMO).toBe("scrip:save:v1");
@@ -208,7 +209,7 @@ describe("the catalogue and the registry agree", () => {
 
   it("has the six a person sees first, the registry's default selected, and no mint twice", () => {
     expect(featured().map((s) => s.symbol)).toEqual([...FEATURED_SYMBOLS]);
-    expect(defaultStock().name).toBe("Nasdaq 100");
+    expect(defaultStock().name).toBe("S&P 500");
     expect(defaultStock().mint).toBe(defaultAsset().mint);
     expect(featured()[0]!.mint).toBe(defaultStock().mint);
     const mints = catalogue().map((s) => s.mint);

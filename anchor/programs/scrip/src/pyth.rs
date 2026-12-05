@@ -21,6 +21,19 @@ use anchor_lang::prelude::*;
 /// The Pyth receiver program. The same id on mainnet and devnet.
 pub const PYTH_RECEIVER: Pubkey = Pubkey::from_str_const("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ");
 
+/// Pyth's second Solana stack, "Core Compatible" (its docs: "Both work"): the same PriceUpdateV2
+/// bytes, fully verified against the same guardians. Since Pyth's free pushes of US equities
+/// stopped (28 Sep 2026), it is where the xStock token feeds are still written, by other people's
+/// updaters. Read on mainnet on 1 Dec 2026: SPYx, QQQx, NVDAx, TSLAx, AAPLx, GOOGLx, METAx and
+/// AMZNx, every one Full, bands under 0.3%.
+pub const PYTH_RECEIVER_COMPAT: Pubkey = Pubkey::from_str_const("rec2HHDDnjLfj4kE7VyEtFA1HPGQLK33259532cRyHp");
+
+/// Whether an account was written by either of Pyth's receivers. The parser below still checks
+/// the discriminator and refuses anything short of full verification, whichever wrote it.
+pub fn is_pyth_receiver(owner: &Pubkey) -> bool {
+    *owner == PYTH_RECEIVER || *owner == PYTH_RECEIVER_COMPAT
+}
+
 /// Read off the SPYX/USD account on mainnet, 2026-09-15; equals sha256("account:PriceUpdateV2")[..8].
 pub const PRICE_UPDATE_V2_DISCRIMINATOR: [u8; 8] = [34, 241, 35, 99, 157, 126, 244, 205];
 
@@ -89,6 +102,14 @@ mod tests {
         let mut d = fixture(1, 1, 0, -8, 1);
         d[0] ^= 1;
         assert!(parse_price_update(&d).is_err());
+    }
+
+    #[test]
+    fn both_pyth_receivers_and_nothing_else() {
+        assert!(is_pyth_receiver(&PYTH_RECEIVER));
+        assert!(is_pyth_receiver(&PYTH_RECEIVER_COMPAT));
+        assert!(!is_pyth_receiver(&Pubkey::default()));
+        assert!(!is_pyth_receiver(&crate::ID));
     }
 
     #[test]

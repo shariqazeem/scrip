@@ -6,15 +6,19 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { LiveArrival, LiveView } from "@/lib/book/live-types";
 import { milestonesFor, nextWholeShare } from "@/lib/book/milestones";
 import { InstallPrompt, OfflineNotice } from "./offline";
-import { bps, dateUTC, short, since, unitsFromRaw, usd, usdc } from "@/lib/format";
+import { bps, dateUTC, short, since, unitsFromRaw, usd, usdc, usdcAligned } from "@/lib/format";
 import { priceWait } from "@/lib/book/waiting";
 import { nameOf } from "@/lib/save/names";
 import { sweepsCovered } from "@/lib/rule/slice";
 import { EmptyStub, GhostStub } from "@/components/stub/stub";
 import { StubFromArrival } from "@/components/stub/from-row";
+import { ScripMark } from "@/components/brand/scrip-mark";
+import { Slab } from "@/components/brand/slab";
+import { StockLogo } from "@/components/stock/stock-logo";
 import { CopyText } from "./copy-text";
 import { PauseResume } from "./pause-resume";
 import "./live.css";
+import "./savings-home.css";
 
 /**
  * THE MOMENT, LIVE.
@@ -56,6 +60,7 @@ export function LiveBook({
   children,
   hideHoldings = false,
   hideHead = false,
+  head,
 }: {
   initial: LiveView;
   mode: "owner" | "public" | "front";
@@ -66,6 +71,8 @@ export function LiveBook({
   hideHoldings?: boolean;
   /** No savings record yet, only stock somebody added: the receipts without the rule's header. */
   hideHead?: boolean;
+  /** The owner's home only: what sits between the header strip and the last payment (the total). */
+  head?: ReactNode;
 }) {
   const [view, setView] = useState<LiveView>(initial);
   const [printing, setPrinting] = useState<string | null>(null);
@@ -187,20 +194,307 @@ export function LiveBook({
     );
   }
 
+
+  if (mode === "owner") {
+    const rate = bps(view.rateNowBps);
+    const stock = asset ? nameOf(asset.symbol) : "stock";
+    const slice = BigInt(view.sliceNext || "0");
+    const last = view.arrivals.find((a) => a.kind === "sweep") ?? null;
+    const clock = `${new Date(view.at * 1000).toISOString().slice(11, 16)} UTC`;
+    const fresh = view.ruleOn && view.sweeps === 0 && view.arrivals.length === 0 && unswept === 0n;
+    const shown = view.arrivals.slice(0, ARRIVED_ROWS);
+    const covered = sweepsCovered(BigInt(view.floatLamports));
+    return (
+      <div className="sp-home">
+        {hideHead ? null : (
+          <header className="sp-strip">
+            <ScripMark size={18} rate={view.ruleOn ? Math.min(0.5, Math.max(0.01, view.rateNowBps / 10_000)) : undefined} />
+            {view.ruleOn && asset ? (
+              <p className="sp-strip-say">
+                <strong>{view.state === "on" ? `Saving ${rate}` : STATE_WORD[view.state]}</strong>
+                <span aria-hidden> · </span>
+                <span>{stock}</span>
+              </p>
+            ) : (
+              <p className="sp-strip-say">
+                <strong>Not saving automatically</strong>
+              </p>
+            )}
+            {view.ruleOn && view.state === "on" ? (
+              <Link href="/app/rule#stop" className="sp-strip-act">
+                Stop
+              </Link>
+            ) : !view.ruleOn ? (
+              <Link href="/app/rule" className="sp-strip-act">
+                Save every payment
+              </Link>
+            ) : null}
+          </header>
+        )}
+
+        {hideHead ? null : (
+          <>
+            {view.ruleOn && view.state !== "on" ? (
+              <div className="sp-home-fix">
+                <p>
+                  {view.state === "delegate-replaced"
+                    ? "Another app took the permission on your USDC, which paused saving. Start again to give it back; payments count from today."
+                    : view.state === "allowance-exhausted"
+                      ? "Your limit is used up, so saving has paused. Your USDC stays where it is."
+                      : view.state === "float-empty"
+                        ? "Your prepaid saves are used up. Nothing is lost while it waits."
+                        : view.state === "no-usdc-account"
+                          ? "This wallet has no USDC account yet. The first USDC payment opens it."
+                          : "Stopped: Scrip cannot move your USDC. Your stock stays in your wallet."}
+                </p>
+                <div className="sp-home-fix-act">
+                  {view.state === "float-empty" ? (
+                    <Link href="/app/settings" className="sp-action">
+                      Prepay more saves
+                    </Link>
+                  ) : view.state === "no-usdc-account" ? null : (
+                    <PauseResume state={view.state} />
+                  )}
+                </div>
+              </div>
+            ) : null}
+            {view.ruleOn && !view.keeper.alive ? <p className="sp-home-why">Automatic saving is paused on Scrip&rsquo;s side right now. Payments that land wait in your wallet; nothing is lost.</p> : null}
+            <OfflineNotice at={view.at} />
+          </>
+        )}
+
+        {head}
+
+        {hideHead ? null : unswept > 0n ? (
+          <section className="sp-lastpay" aria-labelledby="sp-lastpay-h">
+            <h2 id="sp-lastpay-h" className="sp-label">
+              Last payment · {waiting || view.state !== "on" ? "waiting" : "saving now"}
+            </h2>
+            <div className="sp-lastpay-row">
+              <Slab record={{ id: `${view.owner}:${view.unswept}`, paidUsd: Number(unswept) / 1e6, rate: view.rateNowBps / 10_000, waiting: true }} label="Paid in" amount={usdcAligned(unswept)} width={220} height={72} />
+              <div className="sp-lastpay-say">
+                {slice > 0n ? <p className="fig sp-wide">{usdcAligned(slice)}</p> : null}
+                <p className="into">{waiting || view.state !== "on" ? `waiting, for ${stock}` : `going into ${stock}`}</p>
+              </div>
+            </div>
+          </section>
+        ) : last ? (
+          <section className="sp-lastpay" aria-labelledby="sp-lastpay-h">
+            <h2 id="sp-lastpay-h" className="sp-label">
+              {last.atStart ? "Your first save" : "Last payment"} · {dayTime(last.settledUnix)}
+            </h2>
+            <Link href={`/receipt/${last.sig}`} className={`sp-lastpay-row${printing === last.id ? " is-printing" : ""}`} key={last.id}>
+              <Slab
+                record={{
+                  id: last.sig,
+                  paidUsd: Number(last.basisUsdc) / 1e6,
+                  rate: last.rateBps / 10_000,
+                  added: last.match ? { usd: Number(last.match.usdc) / 1e6, by: last.match.by } : null,
+                }}
+                label={last.atStart ? "At the start" : "Paid in"}
+                amount={usdcAligned(BigInt(last.basisUsdc))}
+                width={220}
+                height={72}
+              />
+              <div className="sp-lastpay-say">
+                <p className="fig sp-wide">{usdcAligned(BigInt(last.paidUsdc))}</p>
+                <p className="into">into {nameOf(last.symbol)}</p>
+                {last.match ? (
+                  <p className="added">
+                    + {usdcAligned(BigInt(last.match.usdc))} Added by {last.match.by}
+                  </p>
+                ) : null}
+              </div>
+            </Link>
+          </section>
+        ) : fresh ? (
+          <section className="sp-lastpay is-try" aria-labelledby="sp-lastpay-h">
+            <h2 id="sp-lastpay-h" className="sp-label">
+              See it work now
+            </h2>
+            <p className="sp-lastpay-try">
+              Send any USDC to this wallet. Seconds after it lands, {rate} becomes {stock} by itself, and it arrives below.
+            </p>
+            <div className="sp-lastpay-addr">
+              <span className="addr">{view.owner}</span>
+              <CopyText text={view.owner} label="Copy your address" />
+            </div>
+          </section>
+        ) : null}
+
+        <section className="sp-arrived" aria-labelledby="sp-arrived-h">
+          <div className="sp-arrived-head">
+            <h2 id="sp-arrived-h" className="sp-label">
+              Arrived
+            </h2>
+            {view.arrivals.length > 0 ? (
+              <Link href="/app/receipts" className="sp-arrived-all">
+                All receipts
+              </Link>
+            ) : null}
+          </div>
+          <ul className="sp-arrived-rows">
+            {unswept > 0n ? (
+              <li className="sp-arrived-row is-waiting">
+                <span className="tile" aria-hidden>
+                  <svg viewBox="0 0 36 36" width="36" height="36">
+                    <polygon points="8,1 35,1 28,35 1,35" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" />
+                  </svg>
+                </span>
+                <span className="what">
+                  <strong>
+                    {waiting && waiting.chip === "waiting for a price"
+                      ? `${usdcAligned(slice > 0n ? slice : unswept)} waiting for a verified price`
+                      : waiting
+                        ? `${usdcAligned(unswept)} waiting for your next payment`
+                        : view.state === "on"
+                          ? `${usdcAligned(slice > 0n ? slice : unswept)} being saved now`
+                          : `${usdcAligned(unswept)} landed and is not saved`}
+                  </strong>
+                  <span className="sub">
+                    {waiting && waiting.chip === "waiting for a price"
+                      ? `Of a ${usdcAligned(unswept)} payment, as of ${clock}. It stays in your wallet as USDC.`
+                      : waiting
+                        ? "Small payments are saved together. It stays in your wallet as USDC."
+                        : view.state === "on"
+                          ? `Of a ${usdcAligned(unswept)} payment. Its receipt arrives here in seconds.`
+                          : `Nothing is saved while ${STATE_LINE[view.state]}.`}
+                  </span>
+                </span>
+              </li>
+            ) : null}
+            {shown.map((a) => (
+              <ArrivedRows key={a.id} a={a} at={view.at} printing={printing === a.id} />
+            ))}
+          </ul>
+          {view.arrivals.length === 0 && unswept === 0n ? (
+            <p className="sp-arrived-empty">
+              {view.ruleOn ? "Nothing yet. The next USDC payment into this wallet is saved by itself and arrives here." : "Nothing yet. Stock saved or added for you arrives here, each with its receipt."}
+            </p>
+          ) : null}
+          {waiting ? (
+            <details className="sp-fold is-inline">
+              <summary>How it works</summary>
+              <p>{waiting.detail.replace("the rule settles it", "Scrip saves it").replace(" — under ten minutes old, with a confidence band under one percent — ", ", under ten minutes old, ")}</p>
+            </details>
+          ) : null}
+        </section>
+
+        {children}
+
+        <details className="sp-fold">
+          <summary>Limits, links and details</summary>
+          <div className="sp-fold-body">
+            {hideHead ? null : (
+              <section className="sp-section">
+                <p className="sp-section-label">
+                  <span>Every payment</span>
+                  <Link href="/app/rule">change</Link>
+                </p>
+                <div>
+                  <Fact k="Status" v={waiting ? "Waiting for a price" : STATE_WORD[view.state]} />
+                  {view.ruleOn ? (
+                    <>
+                      {view.escalateBps > 0 ? <Fact k="Rises" v={`${bps(view.escalateBps)} every three months`} /> : null}
+                      <Fact k="Last automatic save" v={lastSave ? since(lastSave, view.at * 1000) : "none yet"} />
+                      <Fact k="Scrip can still move" v={usdc(BigInt(view.usdc.delegatedAmount))} />
+                      <Fact k="Prepaid" v={`${covered} more save${covered === 1 ? "" : "s"}`} />
+                    </>
+                  ) : null}
+                </div>
+                <div className="sp-live-actions">
+                  {view.ruleOn ? <PauseResume state={view.state} /> : null}
+                  {view.handle ? (
+                    <button type="button" className="sp-action" disabled={publishing} onClick={() => void togglePublish()}>
+                      {view.published ? "Public page on" : "Make a public page"}
+                    </button>
+                  ) : null}
+                </div>
+              </section>
+            )}
+
+            <Story view={view} showWorth={!hideHoldings} />
+
+            {view.vesting.length > 0 ? (
+              <section className="sp-section">
+                <p className="sp-section-label">
+                  <span>Vesting to you</span>
+                  <Link href="/app/holdings">every grant</Link>
+                </p>
+                <div>
+                  {view.vesting.map((g) => {
+                    const total = BigInt(g.totalRaw);
+                    const released = BigInt(g.releasedRaw);
+                    const pct = total > 0n ? Number((released * 10_000n) / total) / 100 : 0;
+                    return (
+                      <p key={g.pda} className="sp-fact">
+                        <span className="k">
+                          <Link href={`/grant/${g.pda}`}>
+                            {g.decimals !== null ? unitsFromRaw(total, g.decimals) : g.totalRaw} {g.symbol}
+                          </Link>
+                          {g.payerHandle ? ` from @${g.payerHandle}` : ""}
+                        </span>
+                        <span className="v">
+                          {pct.toFixed(1)}% vested{view.at < g.startUnix + g.cliffSecs ? `, cliff ${dateUTC(g.startUnix + g.cliffSecs)}` : ""}
+                        </span>
+                      </p>
+                    );
+                  })}
+                  <p className="sp-fact-note">In an escrow the payer created, that you can see, and that the payer cannot spend. While it vests, dividends reinvest into it.</p>
+                </div>
+              </section>
+            ) : null}
+
+            <StillHeld view={view} />
+            <Milestones view={view} mode={mode} site={site} />
+
+            {payUrl ? (
+              <section className="sp-section">
+                <p className="sp-section-label">
+                  <span>Your pay link, for invoices and gifts</span>
+                </p>
+                <div className="sp-linkline">
+                  <span className="sp-url">{payUrl}</span>
+                  <CopyText text={payUrl} label="Copy" />
+                </div>
+                <p className="sp-fact-note">
+                  Most money does not need it: USDC sent to your normal address is saved the same way. Add <span className="mono">?amount=50&amp;reason=…</span> to request a sum.
+                </p>
+              </section>
+            ) : null}
+
+            {view.published && publicUrl ? (
+              <section className="sp-section">
+                <p className="sp-section-label">
+                  <span>Your public page</span>
+                </p>
+                <div className="sp-linkline">
+                  <span className="sp-url">{publicUrl}</span>
+                  <CopyText text={publicUrl} label="Copy" />
+                </div>
+                <p className="sp-fact-note">Anyone with the link can watch your saves arrive here. Turn it off any time.</p>
+                <InstallPrompt />
+              </section>
+            ) : null}
+          </div>
+        </details>
+      </div>
+    );
+  }
+
+  // The public page: the same record, read by a visitor.
   return (
     <div className="sp-live">
       {hideHead ? null : (
         <header className="sp-live-head">
           {view.ruleOn && asset ? (
             <p className="sp-live-rule">
-              You save <span className="n">{bps(view.rateNowBps)}</span> of every payment into <span className="n">{nameOf(asset.symbol)}</span>
+              Saving <span className="n">{bps(view.rateNowBps)}</span> of every payment into <span className="n">{nameOf(asset.symbol)}</span>
               {view.escalateBps > 0 ? `, rising ${bps(view.escalateBps)} every three months` : ""}.
             </p>
           ) : (
-            <p className="sp-live-rule is-off">{mode === "owner" && !view.handle ? "Not saving automatically yet." : "Not saving automatically."}</p>
+            <p className="sp-live-rule is-off">Not saving automatically.</p>
           )}
-          {/* Plain facts with their names, not a machine's status line: until 9 October this read
-              "watching 4hf3…S3dV · saving every payment · limit $200 left · 6 saves prepaid". */}
           <dl className={`sp-live-facts${warn || waiting ? " is-warn" : view.state === "off" ? " is-off" : ""}`}>
             <div className="is-state">
               <dt>Status</dt>
@@ -213,7 +507,7 @@ export function LiveBook({
               <>
                 <div>
                   <dt>Last automatic save</dt>
-                  <dd>{lastSave ? since(lastSave) : "none yet"}</dd>
+                  <dd>{lastSave ? since(lastSave, view.at * 1000) : "none yet"}</dd>
                 </div>
                 <div>
                   <dt>Scrip can still move</dt>
@@ -228,39 +522,8 @@ export function LiveBook({
               </>
             ) : null}
           </dl>
-          {mode === "owner" && view.ruleOn && view.sweeps === 0 && view.arrivals.length === 0 && unswept === 0n ? (
-            // The one thing a new saver has not seen yet is the point of all this. Show them how to see it.
-            <div className="sp-live-try">
-              <p className="t">See it work now</p>
-              <p>
-                Send any amount of USDC to this wallet, from an exchange or another wallet. Seconds after it lands, {bps(view.rateNowBps)} of it becomes{" "}
-                {asset ? nameOf(asset.symbol) : "stock"} by itself, and its receipt prints just below.
-              </p>
-              <div className="addr">
-                <span className="mono">{view.owner}</span>
-                <CopyText text={view.owner} label="Copy your address" />
-              </div>
-            </div>
-          ) : null}
-          {view.state === "delegate-replaced" ? <p className="sp-live-why">Another app took the permission on your USDC account, which paused saving. Start again to give it back; payments count from today.</p> : null}
-          {view.state === "allowance-exhausted" ? <p className="sp-live-why">The limit is used up, so saving has paused. Set a new limit to keep saving; your USDC stays where it is until then.</p> : null}
-          {view.state === "float-empty" ? <p className="sp-live-why">The prepaid saves are used up. Prepay more to keep saving; nothing is lost while it waits.</p> : null}
           {waiting ? <p className="sp-live-why">{waiting.detail}</p> : null}
-          {view.ruleOn && !view.keeper.alive && mode === "owner" ? <p className="sp-live-why">Automatic saving is paused on Scrip&rsquo;s side right now. Payments that land wait in your wallet; nothing is lost.</p> : null}
           <OfflineNotice at={view.at} />
-          {mode === "owner" ? (
-            <div className="sp-live-actions">
-              {view.ruleOn ? <PauseResume state={view.state} /> : null}
-              <Link href="/app/rule" className={`sp-action${view.ruleOn ? "" : " is-primary"}`}>
-                {view.ruleOn ? "Change how much you save" : "Save every payment"}
-              </Link>
-              {view.handle ? (
-                <button type="button" className="sp-action is-quiet" disabled={publishing} onClick={() => void togglePublish()}>
-                  {view.published ? "Public page on" : "Make a public page"}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
         </header>
       )}
 
@@ -269,7 +532,7 @@ export function LiveBook({
       <div className="sp-live-grid">
         <section className="sp-section">
           <p className="sp-section-label">
-            <span>{mode === "owner" ? "Receipts, newest first" : "Arrivals, newest first"}</span>
+            <span>Arrived, newest first</span>
             {view.arrivals.length > 0 ? <span>{view.arrivals.length}</span> : null}
           </p>
           {register}
@@ -280,12 +543,12 @@ export function LiveBook({
             <section className="sp-section">
               <p className="sp-section-label">
                 <span>In this wallet</span>
-                <span>units first</span>
+                <span>units</span>
               </p>
               <div>
                 {view.holdings.map((h) => (
                   <p key={h.mint} className="sp-fact">
-                    <span className="k">{h.symbol}</span>
+                    <span className="k">{nameOf(h.symbol)}</span>
                     <span className="v is-big">
                       {unitsFromRaw(BigInt(h.qtyAdjusted), h.decimals)}
                       <span className="unit">{h.symbol}</span>
@@ -293,7 +556,7 @@ export function LiveBook({
                   </p>
                 ))}
                 {view.holdings.some((h) => h.multiplier !== "1" && h.multiplier !== "unknown") ? (
-                  <p className="sp-fact-note">Share-equivalents through the live multiplier. Dividends are reinvested, not paid.</p>
+                  <p className="sp-fact-note">Through the live multiplier. Dividends are reinvested, not paid.</p>
                 ) : null}
               </div>
             </section>
@@ -302,8 +565,7 @@ export function LiveBook({
           {view.vesting.length > 0 ? (
             <section className="sp-section">
               <p className="sp-section-label">
-                <span>Vesting to you</span>
-                <Link href="/app/holdings">every grant</Link>
+                <span>Vesting to this wallet</span>
               </p>
               <div>
                 {view.vesting.map((g) => {
@@ -313,14 +575,18 @@ export function LiveBook({
                   return (
                     <p key={g.pda} className="sp-fact">
                       <span className="k">
-                        <Link href={`/grant/${g.pda}`}>{g.decimals !== null ? unitsFromRaw(total, g.decimals) : g.totalRaw} {g.symbol}</Link>
+                        <Link href={`/grant/${g.pda}`}>
+                          {g.decimals !== null ? unitsFromRaw(total, g.decimals) : g.totalRaw} {g.symbol}
+                        </Link>
                         {g.payerHandle ? ` from @${g.payerHandle}` : ""}
                       </span>
-                      <span className="v">{pct.toFixed(1)}% vested{Date.now() / 1000 < g.startUnix + g.cliffSecs ? `, cliff ${dateUTC(g.startUnix + g.cliffSecs)}` : ""}</span>
+                      <span className="v">
+                        {pct.toFixed(1)}% vested{view.at < g.startUnix + g.cliffSecs ? `, cliff ${dateUTC(g.startUnix + g.cliffSecs)}` : ""}
+                      </span>
                     </p>
                   );
                 })}
-                <p className="sp-fact-note">In an escrow the payer created, that you can see, and that the payer cannot spend. While it vests, dividends reinvest into it.</p>
+                <p className="sp-fact-note">In an escrow the payer created, that anyone can see, and that the payer cannot spend. While it vests, dividends reinvest into it.</p>
               </div>
             </section>
           ) : null}
@@ -329,37 +595,7 @@ export function LiveBook({
 
           <Milestones view={view} mode={mode} site={site} />
 
-          {mode === "owner" && payUrl ? (
-            <section className="sp-section">
-              <p className="sp-section-label">
-                <span>Your pay link, for invoices and gifts</span>
-              </p>
-              <div className="sp-linkline">
-                <span className="sp-url">{payUrl}</span>
-                <CopyText text={payUrl} label="Copy" />
-              </div>
-              <p className="sp-fact-note">
-                Most money does not need it. Send USDC to your normal address and saving every payment handles it. Add{" "}
-                <span className="mono">?amount=50&amp;reason=…</span> to request a sum.
-              </p>
-            </section>
-          ) : null}
-
-          {mode === "owner" && view.published && publicUrl ? (
-            <section className="sp-section">
-              <p className="sp-section-label">
-                <span>Your public page</span>
-              </p>
-              <div className="sp-linkline">
-                <span className="sp-url">{publicUrl}</span>
-                <CopyText text={publicUrl} label="Copy" />
-              </div>
-              <p className="sp-fact-note">Anyone with the link can watch your saves print here. Turn it off any time.</p>
-              <InstallPrompt />
-            </section>
-          ) : null}
-
-          {mode === "public" && view.handle ? (
+          {view.handle ? (
             <section className="sp-section">
               <p className="sp-section-label">
                 <span>Pay this wallet</span>
@@ -373,6 +609,73 @@ export function LiveBook({
         </aside>
       </div>
     </div>
+  );
+}
+
+/** How many arrivals Your savings lists before "All receipts". */
+const ARRIVED_ROWS = 8;
+
+/** "9 Oct, 10:15 UTC": fixed month names and UTC, so the server and the browser write the same thing. */
+function dayTime(unix: number): string {
+  const d = new Date(unix * 1000);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getUTCDate()} ${months[d.getUTCMonth()]!}, ${d.toISOString().slice(11, 16)} UTC`;
+}
+
+/**
+ * ONE ARRIVAL, as Your savings lists it: the dollars that became stock and where they came from,
+ * then, on its own line, what a Plan added to it. Each links to its receipt. `at` is the view's own
+ * read time, so "2 h ago" is the same on the server and in the browser.
+ */
+function ArrivedRows({ a, at, printing }: { a: LiveArrival; at: number; printing: boolean }) {
+  const name = nameOf(a.symbol);
+  const paid = usdcAligned(BigInt(a.paidUsdc));
+  const sub =
+    a.kind === "sweep"
+      ? a.atStart
+        ? `${bps(a.rateBps)} of ${usdcAligned(BigInt(a.basisUsdc))}, when saving was turned on`
+        : `${bps(a.rateBps)} of a ${usdcAligned(BigInt(a.basisUsdc))} payment, saved by itself`
+      : a.kind === "pay"
+        ? `Paid in stock by ${short(a.payer)}${a.reason ? `, for “${a.reason}”` : ""}`
+        : a.kind === "gift"
+          ? `A gift from ${short(a.payer)}${a.reason ? `, for “${a.reason}”` : ""}`
+          : a.kind === "vest"
+            ? `Vested from a grant${a.reason ? `, for “${a.reason}”` : ""}`
+            : `Granted by ${short(a.payer)}, vesting to you`;
+  return (
+    <>
+      <li>
+        <Link href={`/receipt/${a.sig}`} className={`sp-arrived-row${printing ? " is-printing" : ""}`}>
+          <span className="tile" aria-hidden>
+            <StockLogo mint={a.asset} size={36} />
+          </span>
+          <span className="what">
+            <strong>
+              {a.kind === "grant" ? "" : "+"}
+              {paid} of {name}
+            </strong>
+            <span className="sub">{sub}</span>
+          </span>
+          <span className="when">{since(a.settledUnix, at * 1000)}</span>
+        </Link>
+      </li>
+      {a.match ? (
+        <li>
+          <Link href={`/receipt/${a.sig}`} className={`sp-arrived-row is-added${printing ? " is-printing" : ""}`}>
+            <span className="tile" aria-hidden>
+              <span className="blush" />
+            </span>
+            <span className="what">
+              <strong>
+                +{usdcAligned(BigInt(a.match.usdc))} Added by {a.match.by}
+              </strong>
+              <span className="sub">Their Plan, on your {paid} save</span>
+            </span>
+            <span className="when">{since(a.settledUnix, at * 1000)}</span>
+          </Link>
+        </li>
+      ) : null}
+    </>
   );
 }
 

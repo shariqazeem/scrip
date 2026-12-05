@@ -1,26 +1,30 @@
 import type { ReactNode } from "react";
 import "@/styles/app.css";
+import "@/components/shell/page-frame.css";
 
 /**
  * The frame every shelled surface wears. `.sp-page` is the one class the app shell reserves
- * room for; one frame, one class, no list to sync.
+ * room for; one frame, one class, no list to sync. The title is the page's name in the wide face;
+ * `compact` keeps a short name and its one link ("How prices work") on a single line.
  */
 export function PageFrame({
   eyebrow,
   title,
   sub,
   actions,
+  compact,
   children,
 }: {
   eyebrow?: string;
   title: string;
   sub?: ReactNode;
   actions?: ReactNode;
+  compact?: boolean;
   children: ReactNode;
 }) {
   return (
     <main className="sp-page">
-      <header className="sp-page-head">
+      <header className={`sp-page-head${compact ? " is-compact" : ""}`}>
         <div>
           {eyebrow ? <p className="sp-page-eyebrow">{eyebrow}</p> : null}
           <h1 className="sp-page-title">{title}</h1>

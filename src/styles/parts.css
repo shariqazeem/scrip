@@ -1,0 +1,203 @@
+/**
+ * parts.css — the parts every surface shares, built from tokens.css (the flagship kit's parts.css,
+ * ported). Imported once in the root layout, after tokens.css. Per-surface stylesheets compose
+ * these; they don't restyle them.
+ *
+ *   .sp-cutbtn   the primary button: a slab with its slice at the end; pressing it closes the cut
+ *   .sp-cut      a slab in CSS that holds text: .sp-cut > .sp-cut-slab + .sp-cut-slice
+ *   .sp-label    11 px, 700, uppercase, tracked: a row's or a section's name
+ *   .sp-stamp    EXAMPLE, REAL SAVE, the team's wallet: an outlined tag
+ *   .sp-wide     the wide face: figures, headlines
+ *   .sp-up / .sp-down   money moves, beside ▲ / ▼
+ */
+
+.sp-wide {
+  font-stretch: var(--stretch-wide);
+  font-weight: var(--weight-figure);
+  letter-spacing: var(--track-figure);
+}
+
+.sp-label {
+  font: 700 var(--t-label) / 1 var(--font-sans);
+  font-stretch: var(--stretch-text);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--plum-soft);
+}
+
+.sp-stamp {
+  display: inline-block;
+  font: 700 10px / 1 var(--font-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: var(--rule) solid currentColor;
+  padding: 3px 5px 2px;
+  white-space: nowrap;
+}
+.sp-stamp.is-solid {
+  background: var(--plum);
+  border-color: var(--plum);
+  color: var(--white);
+}
+
+.sp-up {
+  color: var(--up);
+  font-weight: 700;
+}
+.sp-down {
+  color: var(--down);
+  font-weight: 700;
+}
+
+/* ── a slab in CSS ─────────────────────────────────────────────────────
+ * Set --h (its height) on .sp-cut and a width on the slice. The slice's box is its width plus the
+ * lean. .sp-cut-slice.is-added (a Plan) and .is-launch (a launch's fees) sit further up the cut. */
+.sp-cut {
+  --h: 56px;
+  --kerf: calc(var(--h) * 0.06);
+  --step: calc(var(--h) * 0.25);
+  display: flex;
+  align-items: flex-start;
+}
+.sp-cut-slab {
+  height: var(--h);
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--plum);
+  color: var(--white);
+  position: relative;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--h) * var(--lean)) 100%, 0 100%);
+}
+.sp-cut-slice {
+  height: var(--h);
+  flex: none;
+  background: var(--cut);
+  position: relative;
+  margin-left: calc(var(--h) * var(--lean) * -1 + var(--kerf));
+  clip-path: polygon(calc(var(--h) * var(--lean)) 0, 100% 0, calc(100% - var(--h) * var(--lean)) 100%, 0 100%);
+  transform: translate(calc(var(--step) * var(--lean) * var(--n, 1)), calc(var(--step) * -1 * var(--n, 1)));
+  transition: transform var(--slice-slide) var(--ease-slide);
+}
+.sp-cut-slice.is-added {
+  background: var(--blush);
+  --n: 2;
+}
+.sp-cut-slice.is-launch {
+  background: var(--blush);
+  --n: 3;
+}
+/* Waiting for a verified price: the cut is made, nothing has slid yet. */
+.sp-cut.is-waiting .sp-cut-slice {
+  transform: none;
+  background: transparent;
+  outline: var(--rule) dashed var(--plum);
+  outline-offset: -2px;
+}
+
+/* ── the primary button is the mark ────────────────────────────────── */
+.sp-cutbtn {
+  --h: 60px;
+  --kerf: 5px;
+  --step: 12px;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--h);
+  border: 0;
+  padding: var(--step) 0 0;
+  margin-top: calc(var(--step) * -1);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
+}
+.sp-cutbtn.is-inline {
+  display: inline-flex;
+  width: auto;
+}
+.sp-cutbtn.is-small {
+  --h: 44px;
+  --step: 9px;
+  --kerf: 4px;
+}
+.sp-cutbtn .sp-cut-slab {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 calc(var(--h) * var(--lean) + 12px) 0 18px;
+  font: var(--weight-figure) 19px / 1 var(--font-sans);
+  font-stretch: var(--stretch-wide);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: background var(--dur-1) var(--ease-cut);
+}
+.sp-cutbtn.is-small .sp-cut-slab {
+  font-size: 15px;
+  padding: 0 calc(var(--h) * var(--lean) + 10px) 0 14px;
+}
+.sp-cutbtn .sp-cut-slab {
+  overflow: hidden;
+}
+/* On a phone the words drop to the reading width so "Save 10% of every payment" fits a 375 px card. */
+@media (max-width: 440px) {
+  .sp-cutbtn .sp-cut-slab {
+    font-size: 16px;
+    font-stretch: var(--stretch-text);
+    letter-spacing: -0.01em;
+  }
+}
+.sp-cutbtn .sp-cut-slice {
+  width: calc(var(--h) * var(--lean) + 34px);
+}
+.sp-cutbtn.is-small .sp-cut-slice {
+  width: calc(var(--h) * var(--lean) + 22px);
+}
+.sp-cutbtn:hover .sp-cut-slab {
+  background: var(--plum-deep);
+}
+/* Pressing closes the cut: the slice drops back into the slab. */
+.sp-cutbtn:active .sp-cut-slice,
+.sp-cutbtn.is-pressed .sp-cut-slice {
+  transform: translate(calc(var(--kerf) * -1), 0);
+  transition-duration: var(--cut-drop);
+}
+.sp-cutbtn:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+}
+.sp-cutbtn:disabled,
+.sp-cutbtn[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.sp-cutbtn:disabled .sp-cut-slab,
+.sp-cutbtn[aria-disabled="true"] .sp-cut-slab {
+  background: var(--ink-faint);
+}
+.sp-cutbtn:disabled .sp-cut-slice,
+.sp-cutbtn[aria-disabled="true"] .sp-cut-slice {
+  background: var(--mist);
+}
+/* The quiet one: outlined, no slice. */
+.sp-cutbtn.is-quiet .sp-cut-slab {
+  background: var(--white);
+  color: var(--plum);
+  box-shadow: inset 0 0 0 var(--rule) var(--plum);
+  clip-path: none;
+  padding-right: 18px;
+}
+.sp-cutbtn.is-quiet .sp-cut-slice {
+  display: none;
+}
+.sp-cutbtn.is-quiet:hover .sp-cut-slab {
+  background: var(--mist);
+}
+/* On the plum ground: a white slab, plum words, the cut stays the cut. */
+.sp-cutbtn.on-plum .sp-cut-slab {
+  background: var(--white);
+  color: var(--plum);
+}
+.sp-cutbtn.on-plum:hover .sp-cut-slab {
+  background: var(--mist);
+}

@@ -9,15 +9,26 @@
  *   plan                                                  what each step does and costs; no key
  *   setup       --keypair SPONSOR [--stocks QQQx,SPYx,TSLAx,NVDAx] [--demonstration QQQx]
  *                                                         every Plan and config still missing, in one go
+ *   fee-configs --keypair K [--stocks QQQx,SPYx,TSLAx,NVDAx]
+ *                                                         the launch configs of the fee choice (6 Dec 2026):
+ *                                                         "all" and "half" in each stock, about 0.006 SOL each,
+ *                                                         then the lookup table, when K is its authority
  *   plan-open   --keypair SPONSOR --stock S [--match 50] [--cap 5] [--rate 10] [--name "…"]
- *   plan-invite --keypair SPONSOR --stock S --members A,B,…   invite savers; each accepts in the app
- *   config      --keypair K --stock S --kind public|demonstration
- *   launch      --keypair K --stock S --kind public|demonstration --name N --symbol X
- *               [--first-buy-usd 5 | --first-buy-quote 0.006]
+ *   plan-open   --keypair SPONSOR --pool POOL [--match 50] [--cap 5] [--rate 10] [--name "…"]
+ *                                                         a launch's own Plan: every fee of that launch goes there
+ *   plan-invite --keypair SPONSOR (--stock S | --pool POOL) --members A,B,…   invite savers; each accepts in the app
+ *                                                         (a wallet joins one launch's Plan at most, until January)
+ *   plan-asks   [--site https://scrip.work]               launches whose launcher asked for their own Plan
+ *                                                         ("Whose savers?"), each with its plan-open; no key
+ *   config      --keypair K --stock S --kind public|demonstration|all|half
+ *   launch      --keypair K --stock S --kind public|demonstration|all|half --name N --symbol X
+ *               [--first-buy-usd 5 | --first-buy-quote 0.006] [--fee-to WALLET]
  *   buy         --keypair K --pool POOL (--usd 26 | --quote 0.03)
  *   sell        --keypair K --pool POOL (--tokens RAW | --all)
  *   migrate     --keypair K --pool POOL                   graduate a completed curve to DAMM v2
  *   fees        --keypair CLAIMER [--pool POOL]           every fee waiting, into its stock's Plan
+ *   table       --keypair K                               the lookup table alone: made when there is none, then
+ *                                                         extended with any launch account it lacks (about 0.005 SOL)
  *   status                                                the Plans, the configs and every launch, live
  *
  * Every write is simulated first and only then signed and sent; `--dry-run` stops after the
@@ -43,9 +54,9 @@ const has = (name: string) => process.argv.includes(`--${name}`);
 async function main() {
   const cmd = process.argv[2] ?? "plan";
   const web3 = await import("@solana/web3.js");
-  const { Connection, Keypair, PublicKey, ComputeBudgetProgram, Transaction, VersionedTransaction } = web3;
+  const { Keypair, PublicKey, ComputeBudgetProgram, Transaction, VersionedTransaction } = web3;
   type Kp = InstanceType<typeof Keypair>;
-  const { DAMM_V2_CUSTOMIZABLE_CONFIG, DBC_PROGRAM_ID, PRESET, THRESHOLD, CURVE_STOCKS, isCurveStock, curveQuote, scripCurveConfig, tokenBadge } = await import("@/lib/curve/preset");
+  const { DAMM_V2_CUSTOMIZABLE_CONFIG, DBC_PROGRAM_ID, CURVE_STOCKS, LAUNCH_KINDS, SCHEDULE, isCurveStock, curveQuote, scripCurveConfig, tokenBadge } = await import("@/lib/curve/preset");
   type CurveStock = import("@/lib/curve/preset").CurveStock;
   type CurveKind = import("@/lib/curve/preset").CurveKind;
   const { deriveDammV2PoolAddress, derivePositionAddress, derivePositionNftAccount } = await import("@meteora-ag/dynamic-bonding-curve-sdk");
@@ -55,14 +66,18 @@ async function main() {
   const { configsOf } = await import("@/lib/curve/deployed");
   const { memoIx } = await import("@/lib/intake/instructions");
   const { addMemberIx, openPlanIx, planEscrow, planPda } = await import("@/lib/plan/instructions");
-  const { newReleaseId } = await import("@/lib/solana/program");
+  const { isLaunchPlanId, launchPlanId } = await import("@/lib/curve/launch-plan");
+  const { decodeMember, decodePlan } = await import("@/lib/book/decode");
+  const { SCRIP_PROGRAM_ID, discriminatorFilter, newReleaseId } = await import("@/lib/solana/program");
   const { confirmSignature } = await import("@/lib/solana/confirm");
   /** The saving service's own priority: a leader that drops a transaction does not say so. */
   const PRIORITY = 100_000;
   const ATTEMPTS = 3;
 
   const rpc = process.env.SOLANA_MAINNET_RPC?.trim().replace(/"/g, "") || process.env.CURVE_RPC?.trim() || "https://api.mainnet-beta.solana.com";
-  const conn = new Connection(rpc, "confirmed");
+  // Through the site's own connection: Helius first, Solana's public endpoint whenever Helius refuses (`failover.ts`).
+  const { makeConnection } = await import("@/lib/solana/make-connection");
+  const conn = makeConnection(rpc);
   const dbc = curveClient(conn);
   type DeployedFile = {
     cluster: string;
@@ -71,6 +86,8 @@ async function main() {
     configs: Partial<Record<CurveStock, Partial<Record<CurveKind, { address: string; createdSig: string }>>>>;
     launches: Array<Record<string, unknown> & { pool: string; symbol: string; stock: CurveStock }>;
     lookupTable?: string | null;
+    /** Each launch's own Plan, by pool: a record only. The saving service and the pages find them on chain. */
+    launchPlans?: Record<string, { address: string; sponsor: string; planId: string; escrow: string; createdSig: string; symbol: string | null }>;
   };
   const deployedPath = process.env.CURVE_DEPLOYED?.trim() || DEPLOYED_PATH;
   const deployed = JSON.parse(readFileSync(deployedPath, "utf8")) as DeployedFile;
@@ -214,6 +231,67 @@ async function main() {
     }
   };
 
+  /**
+   * A launch's own Plan (`src/lib/curve/launch-plan.ts`): its id is made from the pool, so the saving
+   * service finds it on chain and sends every fee of that launch there from its next round. Sponsored by
+   * the same wallet as the stock Plans, so closing it returns its stock to Scrip, never to a launcher.
+   */
+  const openLaunchPlan = async (sponsor: Kp) => {
+    const launch = await chainLaunch();
+    const stockPlan = deployed.plans[launch.stock];
+    if (!stockPlan) throw new Error(`No ${launch.stock} Plan yet: open the stock's Plan first (\`plan-open --stock ${launch.stock}\`).`);
+    if (stockPlan.sponsor !== sponsor.publicKey.toBase58()) {
+      throw new Error(`A launch's own Plan is sponsored by Scrip's Plan sponsor, ${stockPlan.sponsor}, so closing one returns its stock to Scrip: sign with that keypair.`);
+    }
+    const planId = launchPlanId(launch.pool);
+    const address = planPda(sponsor.publicKey, planId);
+    const symbol = launch.symbol?.trim() || launch.pool.slice(0, 4);
+    if (await conn.getAccountInfo(address, "confirmed")) {
+      console.log(`${symbol}: its own Plan already exists, ${address.toBase58()}`);
+      return;
+    }
+    const terms = {
+      matchBps: Math.round(Number(flag("match") ?? "50") * 100),
+      monthlyCapUsdc: BigInt(Math.round(Number(flag("cap") ?? "5") * 1e6)),
+      defaultRateBps: Math.round(Number(flag("rate") ?? "10") * 100),
+      escalateBps: 0,
+    };
+    const asset = curveQuote(launch.stock);
+    const name = flag("name") ?? `${symbol}'s savers`;
+    const open = openPlanIx({ sponsor: sponsor.publicKey, planId, asset, terms, reason: name });
+    if (!open.ok) throw new Error(open.why);
+    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY }), memoIx(sponsor.publicKey, name), open.value);
+    const sig = await send(tx, sponsor, [], `open ${symbol}'s own Plan "${name}"`);
+    const escrow = planEscrow(sponsor.publicKey, planId, asset).toBase58();
+    console.log(`${symbol} plan ${address.toBase58()}, escrow ${escrow}: from the saving service's next round, every fee of this launch goes here`);
+    if (sig !== "dry-run") {
+      deployed.launchPlans = {
+        ...(deployed.launchPlans ?? {}),
+        [launch.pool]: { address: address.toBase58(), sponsor: sponsor.publicKey.toBase58(), planId: Buffer.from(planId).toString("hex"), escrow, createdSig: sig, symbol: launch.symbol },
+      };
+      save();
+    }
+  };
+
+  /** Every launch's own Plan this wallet is in or invited into, read from its Member accounts. */
+  const launchPlansOf = async (owner: string): Promise<string[]> => {
+    const accounts = await conn.getProgramAccounts(SCRIP_PROGRAM_ID, {
+      commitment: "confirmed",
+      filters: [discriminatorFilter("Member"), { memcmp: { offset: 8 + 32, bytes: owner } }],
+    });
+    const plans = accounts.flatMap(({ account }) => {
+      const m = decodeMember(account.data);
+      return m.ok ? [m.value.plan] : [];
+    });
+    if (plans.length === 0) return [];
+    const infos = await conn.getMultipleAccountsInfo(plans.map((p) => new PublicKey(p)), "confirmed");
+    return plans.filter((_, i) => {
+      const info = infos[i];
+      const p = info ? decodePlan(info.data) : null;
+      return p !== null && p.ok && isLaunchPlanId(p.value.planId);
+    });
+  };
+
   const makeConfig = async (payer: Kp, stock: CurveStock, kind: CurveKind) => {
     if (deployed.configs[stock]?.[kind]) {
       console.log(`${stock} ${kind}: a config already exists, ${deployed.configs[stock]![kind]!.address}`);
@@ -270,7 +348,7 @@ async function main() {
       console.log(`  1. setup        a Plan in each stock (about ${(await rent(300)).toFixed(4)} SOL each with its escrow) and a public config in each (about ${(await rent(1100)).toFixed(4)} SOL each), plus a demonstration config in the Nasdaq 100. Fee claimer ${deployed.feeClaimer}.`);
       console.log("  2. plan-invite  savers to match; each accepts in the app (a new saver's start accepts by itself).");
       console.log("  3. launch       on scrip.work/curve/launch from a wallet, or here; optionally with a first buy.");
-      console.log(`  4. buy          after the fee has fallen from ${PRESET.startingFeeBps / 100}% to ${PRESET.endingFeeBps / 100}% (an hour), fill a demonstration curve.`);
+      console.log(`  4. buy          after the fee has fallen from ${SCHEDULE.demonstration.startingFeeBps / 100}% to ${SCHEDULE.demonstration.endingFeeBps / 100}% (an hour), fill a demonstration curve.`);
       console.log("  5. migrate      a demonstration curve to DAMM v2 (Meteora's keepers graduate the public ones themselves).");
       console.log("  6. fees         every fee waiting goes into its stock's Plan; Scrip's saving service also does this by itself.");
       return;
@@ -287,23 +365,86 @@ async function main() {
       console.log("set up: every Plan, config and the lookup table are recorded in src/lib/curve/deployed.json");
       return;
     }
-    case "plan-open":
-      await openPlan(loadKeypair(), stockFlag());
+    case "fee-configs": {
+      // The fee choice of 6 December 2026: "all" (every fee to the launcher, or to a wallet they name)
+      // and "half" (half to savers), each starting near $5,000 and graduating near $25,000.
+      const k = loadKeypair();
+      const stocks = (flag("stocks") ?? CURVE_STOCKS.join(",")).split(",").map((x) => x.trim()).filter(Boolean);
+      for (const x of stocks) if (!isCurveStock(x)) throw new Error(`${x} is not one of ${CURVE_STOCKS.join(", ")}.`);
+      for (const x of stocks as CurveStock[]) for (const kind of LAUNCH_KINDS) await makeConfig(k, x, kind);
+      const table = deployed.lookupTable ? (await conn.getAddressLookupTable(new PublicKey(deployed.lookupTable), { commitment: "confirmed" })).value : null;
+      const authority = table?.state.authority?.toBase58() ?? null;
+      if (!deployed.lookupTable || authority === k.publicKey.toBase58()) await ensureTable(k);
+      else console.log(`The lookup table's authority is ${authority}: add the new configs with \`table --keypair <${authority?.slice(0, 4)}…>\` (about 0.002 SOL).`);
+      console.log("fee choice: every config is recorded in src/lib/curve/deployed.json; deploy the site to offer it.");
       return;
+    }
+    case "plan-open":
+      if (flag("pool")) await openLaunchPlan(loadKeypair());
+      else await openPlan(loadKeypair(), stockFlag());
+      return;
+    case "table":
+      // 15 Nov 2026: the first table was closed in the mainnet wind-down, and launches stayed live. This makes a new
+      // one without touching Plans or configs, and writes its address into deployed.json.
+      await ensureTable(loadKeypair());
+      return;
+    case "plan-asks": {
+      // The queue lives on the site (`/api/curve/plan-ask`), which lists only launches on chain.
+      const site = (flag("site") ?? "https://scrip.work").replace(/\/$/, "");
+      const res = await fetch(`${site}/api/curve/plan-ask`, { headers: { accept: "application/json" } });
+      const j = (await res.json().catch(() => ({}))) as { asks?: Array<{ pool: string; creator: string; symbol: string | null; stock: string; askedAt: number; via: string }>; error?: string };
+      if (!res.ok || !j.asks) throw new Error(j.error ?? `${site} answered ${res.status}`);
+      if (j.asks.length === 0) {
+        console.log("No launch has asked for its own Plan yet.");
+        return;
+      }
+      for (const a of j.asks) {
+        const when = new Date(a.askedAt * 1000).toISOString().slice(0, 16).replace("T", " ");
+        console.log(`${a.symbol ?? a.pool} (${a.stock}), launcher ${a.creator}, asked ${when} UTC ${a.via === "launch" ? "on the launch form" : "on its page"}`);
+        const sponsor = isCurveStock(a.stock) ? deployed.plans[a.stock]?.sponsor : undefined;
+        if (!sponsor) {
+          console.log(`  no ${a.stock} Plan yet, so no sponsor to open it under`);
+          continue;
+        }
+        const address = planPda(new PublicKey(sponsor), launchPlanId(a.pool));
+        if (await conn.getAccountInfo(address, "confirmed")) console.log(`  open: ${address.toBase58()}`);
+        else console.log(`  to open: npx tsx --conditions=react-server scripts/curve.ts plan-open --keypair <SPONSOR ${sponsor.slice(0, 4)}…> --pool ${a.pool}`);
+      }
+      return;
+    }
     case "plan-invite": {
       const sponsor = loadKeypair();
-      const stock = stockFlag();
-      const plan = deployed.plans[stock];
-      if (!plan) throw new Error(`No ${stock} Plan yet: run \`setup\` or \`plan-open --stock ${stock}\` first.`);
+      let planAddress: string;
+      let what: string;
+      if (flag("pool")) {
+        const launch = await chainLaunch();
+        const address = planPda(sponsor.publicKey, launchPlanId(launch.pool));
+        if (!(await conn.getAccountInfo(address, "confirmed"))) throw new Error(`${launch.symbol ?? launch.pool} has no Plan of its own yet: run \`plan-open --pool ${launch.pool}\` first.`);
+        planAddress = address.toBase58();
+        what = `${launch.symbol ?? "this launch"}'s own Plan`;
+      } else {
+        const stock = stockFlag();
+        const plan = deployed.plans[stock];
+        if (!plan) throw new Error(`No ${stock} Plan yet: run \`setup\` or \`plan-open --stock ${stock}\` first.`);
+        planAddress = plan.address;
+        what = `the ${stock} Plan`;
+      }
       const members = (flag("members") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
       if (members.length === 0 || members.length > 10) throw new Error("--members A,B,… (one to ten addresses)");
+      if (flag("pool")) {
+        // One launch's Plan per wallet until January: a save is matched by every Plan its saver is in.
+        for (const m of members) {
+          const elsewhere = (await launchPlansOf(m)).filter((p) => p !== planAddress);
+          if (elsewhere.length > 0) throw new Error(`${m} is already in another launch's Plan (${elsewhere.join(", ")}). Until January a wallet joins one launch's Plan.`);
+        }
+      }
       const tx = new Transaction();
       for (const m of members) {
-        const ix = addMemberIx({ sponsor: sponsor.publicKey, plan: new PublicKey(plan.address), owner: new PublicKey(m) });
+        const ix = addMemberIx({ sponsor: sponsor.publicKey, plan: new PublicKey(planAddress), owner: new PublicKey(m) });
         if (!ix.ok) throw new Error(ix.why);
         tx.add(ix.value);
       }
-      await send(tx, sponsor, [], `invite ${members.length} saver${members.length === 1 ? "" : "s"} to the ${stock} Plan`);
+      await send(tx, sponsor, [], `invite ${members.length} saver${members.length === 1 ? "" : "s"} to ${what}`);
       return;
     }
     case "config":
@@ -325,7 +466,7 @@ async function main() {
         await sendBuilt(swap.value.transactions, [payer], `swap $${flag("first-buy-usd")} of USDC into ${stock}`);
         firstStockRaw = swap.value.minOut;
       }
-      const built = await build.buildLaunch(conn, { owner: payer.publicKey, stock, kind, config: deployed.configs[stock]?.[kind]?.address, table: deployed.lookupTable, name, symbol, mint: mint.publicKey, site: process.env.NEXT_PUBLIC_SITE_URL?.replace(/"/g, "") || "https://scrip.work", firstStockRaw });
+      const built = await build.buildLaunch(conn, { owner: payer.publicKey, stock, kind, config: deployed.configs[stock]?.[kind]?.address, table: deployed.lookupTable, name, symbol, mint: mint.publicKey, site: process.env.NEXT_PUBLIC_SITE_URL?.replace(/"/g, "") || "https://scrip.work", firstStockRaw, feeTo: flag("fee-to") ?? null });
       if (!built.ok) throw new Error(built.why);
       const sigs = await sendBuilt(built.value.transactions, [payer, mint], `launch ${name} (${symbol}), priced in ${stock}${built.value.firstStockRaw > 0n ? `, with a first buy of ${unitsOf(stock, built.value.firstStockRaw)}` : ""}`);
       console.log(`pool ${built.value.pool}, mint ${mint.publicKey.toBase58()}`);
@@ -468,7 +609,7 @@ async function main() {
       if (!all.ok) throw new Error(all.why);
       for (const l of all.value) {
         console.log(`launch ${l.name ?? "?"} (${l.symbol ?? "?"}), ${l.stock} ${l.kind}: ${l.pool}`);
-        console.log(`  ${unitsOf(l.stock, l.quoteReserveRaw)} of ${THRESHOLD[l.kind][l.stock]} ${l.stock}, savers' fee waiting ${unitsOf(l.stock, l.partnerFeeRaw)}, graduated ${l.migrated ? `yes (${l.dammPool})` : "no"}`);
+        console.log(`  ${unitsOf(l.stock, l.quoteReserveRaw)} of ${unitsOf(l.stock, l.thresholdRaw)} ${l.stock}, savers' fee waiting ${unitsOf(l.stock, l.partnerFeeRaw)}, graduated ${l.migrated ? `yes (${l.dammPool})` : "no"}`);
       }
       return;
     }

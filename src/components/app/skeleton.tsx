@@ -31,7 +31,7 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
 export function SkeletonPage({ eyebrow, title, rows = 5 }: { eyebrow?: string; title: string; rows?: number }) {
   return (
     <PageFrame eyebrow={eyebrow} title={title}>
-      <p className="sp-skel-note">Reading the chain…</p>
+      <p className="sp-skel-note">Reading your wallet</p>
       <SkeletonRows rows={rows} />
     </PageFrame>
   );

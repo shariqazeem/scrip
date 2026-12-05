@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { TriangleAlert } from "lucide-react";
 import { PageFrame } from "@/components/app/page-frame";
 import { RuleEditor } from "@/components/app/rule-editor";
+import { displayMoves } from "@/components/start/display-prices";
 import { StartCard } from "@/components/start/start-card";
 import { SignOut } from "@/components/auth/connect";
 import { defaultAsset, offeredAssets, ruleAssets } from "@/lib/assets/registry";
 import { loadBook } from "@/lib/book/read-book";
+import { receiptsFor } from "@/lib/ledger/indexer";
+import { dateUTC } from "@/lib/format";
 import { currentOwner } from "@/lib/session/server";
 import { prices as jupPrices } from "@/lib/jupiter/client";
 import { solUsd } from "@/lib/market";
@@ -34,10 +37,11 @@ export default async function RulePage({ searchParams }: { searchParams: Promise
   const view = owner ? await loadBook(owner) : null;
   if (!owner || (view?.ok && view.value.book === null)) {
     const start = await startCardProps();
+    const moves = await displayMoves(start.stocks.map((s) => s.mint));
     return (
-      <PageFrame eyebrow="Every payment" title="Save part of every payment, by itself." sub="Say yes once. Whoever pays you keeps sending USDC to the address you already use, and a slice of every payment becomes stock in this same wallet as it lands, with a receipt.">
+      <PageFrame eyebrow="Every payment" title="Save part of every payment, by itself.">
         <section className="sp-start-panel" aria-label="Start saving">
-          <StartCard {...start} compact />
+          <StartCard {...start} moves={moves} compact />
         </section>
       </PageFrame>
     );
@@ -54,11 +58,15 @@ export default async function RulePage({ searchParams }: { searchParams: Promise
   //
   // Every offered stock, single companies too: a saver changing their stock deserves real
   // units for each.
-  const [p, solPrice, states] = await Promise.all([
+  const [p, solPrice, states, mine] = await Promise.all([
     jupPrices(assets.map((a) => a.mint)).catch(() => null),
     solUsd().catch(() => null),
     priceStates(assets),
+    receiptsFor(owner, 40).catch(() => []),
   ]);
+  // The slab the rate is chosen on: this wallet's own last payment that was saved, from its receipt.
+  const lastSweep = mine.find((r) => r.kind === "sweep" && Number(r.basisUsdc) > 0) ?? null;
+  const last = lastSweep ? { usd: Number(lastSweep.basisUsdc) / 1e6, when: dateUTC(lastSweep.settledUnix) } : null;
   const priceProps = p && p.ok ? Object.fromEntries(p.value) : {};
   // Whether a sweep could settle against each asset now, and how long the chain's newest price
   // has waited: said above the signature, so nobody turns saving on expecting "as it lands".
@@ -70,9 +78,8 @@ export default async function RulePage({ searchParams }: { searchParams: Promise
 
   return (
     <PageFrame
-      eyebrow="Every payment"
-      title="Save part of every payment, by itself."
-      sub="Whoever pays you keeps sending USDC to this address, and a slice of every payment becomes stock in this same wallet as it lands, with a receipt."
+      eyebrow="Saved by itself"
+      title="Every payment"
       actions={<SignOut />}
     >
       {!view || !view.ok ? (
@@ -111,6 +118,7 @@ export default async function RulePage({ searchParams }: { searchParams: Promise
           solPrice={solPrice}
           initialAsset={initialAsset ?? startMint}
           waits={waits}
+          last={last}
           assets={[...assets, ...(view.value.asset && !assets.some((a) => a.mint === view.value.asset?.mint) ? [view.value.asset] : [])].map(opt)}
         />
       )}
@@ -119,5 +127,5 @@ export default async function RulePage({ searchParams }: { searchParams: Promise
 }
 
 function opt(a: ReturnType<typeof ruleAssets>[number]) {
-  return { mint: a.mint, symbol: a.symbol, name: a.name, label: stockByMint(a.mint)?.name ?? a.name, singleName: a.singleName, xstocks: a.issuer.name.includes("xStocks"), issuer: a.issuer.name, kind: a.kind };
+  return { mint: a.mint, symbol: a.symbol, name: a.name, label: stockByMint(a.mint)?.name ?? a.name, singleName: a.singleName, xstocks: a.issuer.name.includes("xStocks"), issuer: a.issuer.name, kind: a.kind, disclosure: a.disclosure };
 }

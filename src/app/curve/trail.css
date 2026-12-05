@@ -1,60 +1,64 @@
-/* The money trail on /curve: three ruled sheets on paper, top to bottom, and the instruction
-   between each. Vertical at every width: the page's reading column is too narrow for three abreast. */
+/* The money trail: the three places a launch fee passes through, top to bottom, as ruled panels,
+   with the instruction that moves it between each. Self-contained: the front door draws it too. */
 .sp-trail {
   display: grid;
   gap: var(--s-4);
-  margin: 0 0 var(--s-5);
+  margin: 0;
 }
 .sp-trail-row {
   display: grid;
-  gap: var(--s-3);
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .sp-trail-item {
   display: grid;
-  gap: var(--s-3);
 }
 .sp-trail-node {
   display: grid;
   gap: 2px;
   padding: var(--s-4);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-md);
+  background: var(--paper);
+  border: var(--rule) solid var(--plum);
 }
 .sp-trail-node.is-plan {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--mist);
 }
 .sp-trail-node.is-saver {
-  border-color: var(--ok-border);
-  background: var(--ok-soft);
+  background: var(--blush);
 }
 .sp-trail-node .n {
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
+  font: 700 var(--t-label) / 1.2 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.sp-trail-node.is-saver .n,
+.sp-trail-node.is-saver .v {
+  color: var(--plum);
 }
 .sp-trail-node .k {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .sp-trail-node .v {
   font-size: var(--fs-small);
   color: var(--ink-muted);
 }
+/* The instruction between two places: a plum rule down the left, the words beside it. */
 .sp-trail-edge {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding-left: var(--s-4);
-  color: var(--ink-faint);
+  margin-left: var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  border-left: var(--rule) solid var(--plum);
+  color: var(--ink-muted);
 }
-.sp-trail-edge .mono {
-  font-family: var(--font-mono);
+.sp-trail code,
+.sp-trail-edge code {
+  font-family: var(--font-code);
   font-size: var(--fs-caption);
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 .sp-trail-after {
   display: grid;
@@ -63,14 +67,10 @@
   font-size: var(--fs-small);
   line-height: 1.55;
   color: var(--ink-muted);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--r-md);
+  border: var(--rule) dashed var(--plum);
 }
 .sp-trail-after .n {
-  font-size: var(--fs-caption);
-  color: var(--ink-faint);
-}
-.sp-trail-after .mono {
-  font-family: var(--font-mono);
-  font-size: var(--fs-caption);
+  font: 700 var(--t-label) / 1.2 var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
 }

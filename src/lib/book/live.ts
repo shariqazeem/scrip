@@ -5,7 +5,6 @@ import { resolveAssets } from "@/lib/assets/stand-in";
 import { db } from "@/lib/db";
 import { books, grants } from "@/lib/db/schema";
 import { rowToArrival } from "@/components/stub/from-row";
-import { short } from "@/lib/format";
 import { matchesFor } from "@/lib/plan/matches";
 import { indexReceipts, receiptsFor } from "@/lib/ledger/indexer";
 import { attempt, type Outcome, ok } from "@/lib/outcome";
@@ -128,7 +127,7 @@ async function assemble(owner: string, opts: { refresh?: boolean }): Promise<Out
     await Promise.all(
       recentSweeps.map(async (r) => {
         const m = (await matchesFor(r.pda, r.sig).catch(() => []))[0] ?? null;
-        return [r.id, m ? { by: m.sponsorHandle ? `@${m.sponsorHandle}` : short(m.sponsor), usdc: m.usdc.toString(), amountRaw: m.amountRaw.toString() } : null] as const;
+        return [r.id, m ? { by: m.by, usdc: m.usdc.toString(), amountRaw: m.amountRaw.toString() } : null] as const;
       }),
     ),
   );

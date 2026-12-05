@@ -1,9 +1,11 @@
-/* A stock's logo: a circle with a hairline ring, so a white logo still has an edge on paper. */
+/* A stock's logo is a square tile: hard corners, like everything else. A white logo keeps its
+   edge on the white ground from one ruled line drawn inside the tile. */
 .sp-logo {
   display: block;
   flex: none;
-  border-radius: 50%;
+  border-radius: 0;
   object-fit: cover;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--mist);
+  outline: var(--rule) solid var(--line);
+  outline-offset: calc(var(--rule) * -1);
 }

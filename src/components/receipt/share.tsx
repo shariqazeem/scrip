@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Share2 } from "lucide-react";
+import { CutButton } from "@/components/brand/cut-button";
 
 /**
  * SHARE A RECEIPT — the phone's own share sheet where there is one, the link copied where
- * there is not. The receipt is the peak of a save; it is the thing worth sending.
+ * there is not. The receipt is the thing people post, so its button is the mark itself.
  */
-export function ShareReceipt({ title, text, className = "sp-btn-link", label = "Share" }: { title: string; text: string; className?: string; label?: string }) {
+export function ShareReceipt({ title, text, className, label = "Share" }: { title: string; text: string; className?: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
-      type="button"
+    <CutButton
+      inline
       className={className}
       onClick={async () => {
         const url = window.location.href.split("?")[0]!;
@@ -32,9 +32,8 @@ export function ShareReceipt({ title, text, className = "sp-btn-link", label = "
         }
       }}
     >
-      {done ? <Check size={16} strokeWidth={2} aria-hidden /> : <Share2 size={16} strokeWidth={2} aria-hidden />}
       {done ? "Link copied" : label}
-    </button>
+    </CutButton>
   );
 }
 

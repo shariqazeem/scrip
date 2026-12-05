@@ -1,7 +1,7 @@
 import "./stock-logo.css";
 
 /**
- * A STOCK'S LOGO, beside its name, so a list of stocks reads as one at a glance. Decorative: the
+ * A STOCK'S LOGO, a square tile beside its name, so a list of stocks reads as a market at a glance. Decorative: the
  * name is always next to it, so the image says nothing to a screen reader. Served from
  * scrip.work by `/api/stock-logo/<mint>`, which never answers with a broken image.
  */
