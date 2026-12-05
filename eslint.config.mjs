@@ -20,6 +20,9 @@ const eslintConfig = [
       // output and neither is source. `build-dirs.test.ts` reads this file, .gitignore,
       // .prettierignore and the build script, and fails if they stop agreeing.
       ".next-build/**",
+      // The VM's build takes turns in two more (deploy/vm-web.sh), so one is always being served.
+      ".next-a/**",
+      ".next-b/**",
       "out/**",
       "build/**",
       "coverage/**",

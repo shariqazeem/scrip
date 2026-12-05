@@ -1,6 +1,8 @@
 node_modules
 .next
 .next-build
+.next-a
+.next-b
 out
 build
 coverage

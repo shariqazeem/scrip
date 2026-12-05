@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
    *
    * `npm run build` now writes to `.next-build` and leaves the serving directory alone. Ported
    * from Sage, where the same thing happened on production during five consecutive deploys.
+   *
+   * The name of the folder is written into every route module at build time, so a build is served
+   * only from the folder it was built in. On the VM, `deploy/vm-web.sh` builds into `.next-a` or
+   * `.next-b`, whichever is not being served (the VM served `.next-build` itself until 6 December
+   * 2026, and every deploy's build took the site down until the restart).
    */
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Pin the workspace root so Turbopack never infers it from a stray lockfile

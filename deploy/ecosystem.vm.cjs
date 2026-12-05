@@ -9,7 +9,30 @@
  * refuses a second sweep of the same arrival — so the backup is the proof that no one keeper is
  * trusted, and costs nothing until the day it is needed.
  */
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- pm2 loads this file as CommonJS
+const fs = require("node:fs");
+
 const NODE_BIN = "/home/ubuntu/.nvm/versions/node/v22.23.2/bin";
+
+/**
+ * The folders the web app's build takes turns in, and the one it serves. deploy/vm-web.sh builds
+ * into the folder not being served and writes its name to var/web-build once the build exits 0:
+ * Next writes the folder's name into every route module and `next build` empties it first, so a
+ * build into the folder being served made every page a 500 until the restart. `.next-build`
+ * until the first deploy by the script, or whenever var/web-build names neither folder.
+ * `build-dirs.test.ts` holds this list to the script's.
+ */
+const BUILD_FOLDERS = [".next-a", ".next-b"];
+function servedFolder() {
+  try {
+    const folder = fs.readFileSync("/home/ubuntu/scrip/var/web-build", "utf8").trim();
+    if (BUILD_FOLDERS.includes(folder)) return folder;
+  } catch {
+    // no deploy by the script yet
+  }
+  return ".next-build";
+}
+
 module.exports = {
   apps: [
     {
@@ -17,7 +40,7 @@ module.exports = {
       cwd: "/home/ubuntu/scrip",
       script: `${NODE_BIN}/npx`,
       args: "next start -p 3300",
-      env: { NEXT_DIST_DIR: ".next-build", NODE_ENV: "production", PATH: `${NODE_BIN}:${process.env.PATH}` },
+      env: { NEXT_DIST_DIR: servedFolder(), NODE_ENV: "production", PATH: `${NODE_BIN}:${process.env.PATH}` },
       max_memory_restart: "600M",
     },
     {

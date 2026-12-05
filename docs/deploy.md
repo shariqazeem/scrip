@@ -25,7 +25,7 @@ hosts other apps under pm2 and nginx; Scrip sits beside them, untouched:
 | | |
 | --- | --- |
 | URL | **`https://scrip.work`** since 2026-09-21 (also `www.scrip.work`, and `scrip.80.225.209.190.sslip.io` kept on the same certificate). nginx → 127.0.0.1:3300, Let's Encrypt via certbot, expires 20 Dec 2026. `NEXT_PUBLIC_SITE_URL` is the name every OG card and Solana Pay link is built from, so it is a rebuild, not a restart |
-| Code | `/home/ubuntu/scrip`, synced with rsync from the repo (no git on the box); `.next-build` built there with Node 22 (nvm) |
+| Code | `/home/ubuntu/scrip`, synced with rsync from the repo (no git on the box); built there with Node 22 (nvm) into `.next-a` or `.next-b` in turn by `deploy/vm-web.sh`; `var/web-build` names the one being served |
 | Processes | pm2 `scrip-web` (`next start -p 3300`) and `scrip-keeper` (tsx, sourcing `.env.local`); both saved in pm2's list |
 | Cluster | **mainnet-beta since 2026-09-21** — `@scrip` (an organisation) on the front door, program `Fbp8fBdC…A16gj`. One key per service: `keeper1.json` and `keeper2.json` for the two keepers, `service.json` for the relayer and crank. The upgrade authority is **not on this box** and never will be. Health on :8787 and :8788 |
 | Cache | `/home/ubuntu/scrip/var/scrip.mainnet-beta.db`, copied from the founder's machine after a WAL checkpoint. The devnet env is kept at `.env.local.devnet.bak` |
@@ -33,15 +33,24 @@ hosts other apps under pm2 and nginx; Scrip sits beside them, untouched:
 | Config | `deploy/ecosystem.vm.cjs` in the repo is the pm2 file installed as `ecosystem.config.cjs` |
 
 To update: rsync the repo (same excludes as the first sync), then on the box, **with nvm's
-Node 22 on PATH**, `npm install && npm run build`, and restart from the config file:
+Node 22 on PATH**, `npm install` if the dependencies changed, and `bash deploy/vm-web.sh`:
 
 ```bash
 ssh -i ~/Documents/ssh-key3.key ubuntu@80.225.209.190
 export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use 22
-cd ~/scrip && npm install --no-audit --no-fund && npm run build
-cp deploy/ecosystem.vm.cjs ecosystem.config.cjs   # rsync brings the first; start from a fresh copy
-pm2 delete scrip-web; pm2 start ecosystem.config.cjs --only scrip-web; pm2 save
+cd ~/scrip && npm install --no-audit --no-fund
+bash deploy/vm-web.sh            # builds beside the site being served, then serves the new build
+bash deploy/vm-web.sh rollback   # serves the previous build again
 ```
+
+**Never `npm run build` on the box.** It writes `.next-build`, and Next writes the build
+folder's name into every route module and empties that folder before a build. Until
+6 December 2026 the box served `.next-build`, so every page answered 500 for the whole length of
+every deploy's build (measured that day: `ENOENT: .next-build/required-server-files.json`). The
+script builds into whichever of `.next-a` and `.next-b` is not being served, and restarts
+`scrip-web` onto it, from a fresh copy of the config file, only once the build exits 0. The other
+folder keeps the previous build, so a rollback is a restart. Deleting `var/web-build` serves
+`.next-build`, the last build made the old way.
 
 Restart only what changed: `--only scrip-web` for the site, `--only scrip-keeper` and
 `--only scrip-keeper-2` for the keepers. **Copy the config before deleting anything.** On
