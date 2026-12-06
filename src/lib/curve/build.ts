@@ -54,7 +54,7 @@ export { launchNameProblem };
  * Meteora's own SDK and Jupiter, simulated before the wallet is asked, and never signed here.
  *
  *   launch   a token on a Scrip Curve config in the chosen stock, optionally with a first buy
- *            paid in USDC (Jupiter turns it into the stock first; the curve is bought with the
+ *            paid in SOL or USDC (Jupiter turns it into the stock first; the curve is bought with the
  *            route's guaranteed minimum, so any surplus stays in the launcher's own wallet as
  *            stock). The new token's mint is a keypair the BROWSER makes and signs with after the
  *            wallet has signed, so the wallet sees the transaction first and can add its checks.

@@ -5,6 +5,7 @@ import { FEE_CHOICES, type FeeChoice, choiceOpen, kindForChoice } from "@/lib/cu
 import { DEPLOYED } from "@/lib/curve/deployed";
 import { CURVE_STOCKS, type CurveKind, type CurveStock, MARKET_CAP, SCHEDULE, curveQuote, isCurveStock, thresholdUnits } from "@/lib/curve/preset";
 import { prices as jupPrices } from "@/lib/jupiter/client";
+import { solUsd } from "@/lib/market";
 import { nameOf } from "@/lib/save/names";
 import { cluster } from "@/lib/solana/cluster";
 import Link from "next/link";
@@ -51,7 +52,7 @@ function sizeOf(kind: CurveKind, stock: CurveStock, price: number | null): strin
 export default async function LaunchPage({ searchParams }: { searchParams: Promise<{ stock?: string }> }) {
   // "Launch in Tesla" on /curve opens the form on Tesla.
   const { stock: asked } = await searchParams;
-  const px = await jupPrices(CURVE_STOCKS.map((s) => curveQuote(s).mint)).catch(() => null);
+  const [px, sol] = await Promise.all([jupPrices(CURVE_STOCKS.map((s) => curveQuote(s).mint)).catch(() => null), solUsd()]);
   const priceOf = (s: CurveStock) => (px && px.ok ? (px.value.get(curveQuote(s).mint) ?? null) : null);
   const stocks: LaunchStock[] = CURVE_STOCKS.map((s) => {
     const choices: Partial<Record<FeeChoice, ChoiceInfo>> = {};
@@ -84,7 +85,7 @@ export default async function LaunchPage({ searchParams }: { searchParams: Promi
             ? "Pick the stock, name it, add your logo and links if you like, and sign once. After Meteora's fifth, its trading fees go half to you and half to savers, as stock."
             : "Pick the stock, name it, add your logo and links if you like, and sign once. Every trading fee is paid in that stock, and half of it, after Meteora's share, is yours."}
       </p>
-      <LaunchForm stocks={stocks} cluster={cluster()} initialStock={isCurveStock(asked) ? asked : undefined} />
+      <LaunchForm stocks={stocks} cluster={cluster()} initialStock={isCurveStock(asked) ? asked : undefined} solUsd={sol} />
     </main>
   );
 }

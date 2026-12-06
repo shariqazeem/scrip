@@ -45,7 +45,7 @@ the Plan by itself, with no signer to trust, is the next step.
 | | |
 | --- | --- |
 | `/curve` | every launch with its progress to graduation, the money trail, each stock's Plan and every fee that reached it, the preset, the proof |
-| `/curve/launch` | the stock, a name and a symbol, who gets the fees (all to the launcher, all to a wallet they name, or half to savers; `lib/curve/choice.ts`), an optional first buy in USDC; one approval. A wallet named for the fees becomes the pool's creator in the launch transaction (Meteora's `transfer_pool_creator`) and claims for itself |
+| `/curve/launch` | the stock, a name and a symbol, who gets the fees (all to the launcher, all to a wallet they name, or half to savers; `lib/curve/choice.ts`), an optional first buy in SOL or USDC (its own approval first, turning it into the stock); one approval for the launch. A wallet named for the fees becomes the pool's creator in the launch transaction (Meteora's `transfer_pool_creator`) and claims for itself |
 | `/curve/<pool>` | a launch read from the chain: its curve drawn (the price path, every real trade, the graduation), progress, the fee this second, the savers' share waiting; buy with SOL or USDC, sell into SOL or for the stock; once the curve is full, graduate it (`buildGraduate`, the two position NFT keys made in the browser and signing after the wallet); the launcher's own share, claimed to their wallet in one approval (`buildClaimCreator`; on a demonstration, to the Plan) |
 | `/api/curve/tx` | builds a launch, a buy or a sale (`src/lib/curve/build.ts`), simulated before the wallet is asked |
 | `/api/curve/send` | relays what the wallet (and, for a launch, the new token's own key) signed; only DBC, DAMM v2 or Jupiter transactions |
@@ -54,9 +54,11 @@ the Plan by itself, with no signer to trust, is the next step.
 
 A launch's mint key is made in the browser and signs **after** the wallet, so the wallet sees the
 transaction first and can add its own checks (Phantom's Lighthouse), and the server never holds it.
-A first buy pays in USDC: Jupiter turns it into the stock, and the curve is bought with the route's
-guaranteed minimum in the same approval; when that is too long for one transaction it goes as two
-under one prompt. Names that read like a stock (Tesla, Nasdaq, TSLA, "shares") or like Scrip are
+A first buy pays in SOL or USDC: Jupiter turns it into the stock in its own approval, and only once
+that has landed is the launch built, buying with the route's guaranteed minimum (any surplus stays in
+the launcher's wallet as stock). Two dependent transactions under one prompt made Phantom check the
+launch against a wallet that did not yet hold the stock and warn "unsafe" (10 October), so each goes
+alone. Names that read like a stock (Tesla, Nasdaq, TSLA, "shares") or like Scrip are
 refused: a launch is a token priced in a stock, not a share of it.
 
 A buy on a launch's page pays with SOL (the default, since most people who buy a new token hold
