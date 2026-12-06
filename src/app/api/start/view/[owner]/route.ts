@@ -37,7 +37,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ owner: 
       stock: nameOf(m.plan.symbol),
       suggestedRateBps: m.plan.defaultRateBps,
     }));
-  const need = b.openCostLamports + b.usdcAccountRentLamports + SUGGESTED_FLOAT_LAMPORTS + WALLET_FLOOR_LAMPORTS + HEADROOM_LAMPORTS;
+  // What starting needs in the wallet, part by part, so the card can say where each part goes.
+  const parts = { saves: SUGGESTED_FLOAT_LAMPORTS, record: b.openCostLamports, usdcAccount: b.usdcAccountRentLamports, room: WALLET_FLOOR_LAMPORTS + HEADROOM_LAMPORTS };
+  const need = parts.saves + parts.record + parts.usdcAccount + parts.room;
   return NextResponse.json({
     owner,
     saving: b.book
@@ -46,6 +48,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ owner: 
     usdc: b.usdc.balance.toString(),
     lamports: b.ownerLamports.toString(),
     needLamports: b.book ? "0" : need.toString(),
+    needParts: b.book ? null : { saves: parts.saves.toString(), record: parts.record.toString(), usdcAccount: parts.usdcAccount.toString(), room: parts.room.toString() },
     invites,
   });
 }

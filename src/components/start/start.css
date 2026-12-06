@@ -395,6 +395,32 @@
   gap: var(--s-4);
   align-items: center;
 }
+.sp-start-need {
+  display: grid;
+  margin: 0;
+}
+.sp-start-need > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  border-top: var(--rule) solid var(--line);
+}
+.sp-start-need dt {
+  display: grid;
+  font-weight: 600;
+}
+.sp-start-need dt span {
+  font-size: var(--t-small);
+  font-weight: 500;
+  color: var(--plum-soft);
+}
+.sp-start-need dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .sp-start-sol .checking {
   font-size: var(--t-small);
   color: var(--plum-soft);

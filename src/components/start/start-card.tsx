@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import type { WalletAccount } from "@wallet-standard/base";
 import type { StartCardProps, StartStock } from "@/lib/start/card";
 import { type FirstPayment, firstPayment } from "@/lib/start/first";
+import { MILLI_SOL, milliSolText, needFigures } from "@/lib/start/need";
 import type { Inflow } from "@/lib/save/amount";
 import { signInWith } from "@/lib/session/sign-in";
 import { type Sendable, fromBase64, signAndSend } from "@/lib/wallet/client";
@@ -80,6 +81,8 @@ type WalletView = {
   usdc: string;
   lamports: string;
   needLamports: string;
+  /** The parts of `needLamports`, in lamports; null once the wallet has a savings record. */
+  needParts?: { saves: string; record: string; usdcAccount: string; room: string } | null;
   invites: Invite[];
 };
 type Connected = { wallet: Sendable; account: WalletAccount };
@@ -537,6 +540,7 @@ export function StartCard({
           address={connected.account.address}
           have={BigInt(view.lamports)}
           need={BigInt(view.needLamports)}
+          parts={view.needParts ?? null}
           solUsd={solUsd}
         />
       ) : (
@@ -835,28 +839,59 @@ function costText(view: WalletView | null, solUsd: number | null): string {
   return `${(lamports / 1e9).toFixed(3)} SOL${money ? ` (${money})` : ""}`;
 }
 
+/**
+ * Short of SOL to start: what starting needs in total, what the wallet has, the difference, and
+ * where each part goes, so nobody is asked for an amount without its reason (a builder's
+ * feedback, 7 December: "it will be better if it just shows how much will be needed").
+ */
 function NeedSol({
   address,
   have,
   need,
+  parts,
   solUsd,
 }: {
   address: string;
   have: bigint;
   need: bigint;
+  parts: { saves: string; record: string; usdcAccount: string; room: string } | null;
   solUsd: number | null;
 }) {
-  const missing = Number(need - have);
-  const money = solInMoney(missing, solUsd);
+  // The network fee and Solana's minimum stays last: `needFigures` lets the last part take what
+  // rounding left, so the rows add up to the total as written.
+  const labels = [
+    { k: "Prepaid fees for your next saves", note: "about 0.003 SOL a save; unused fees come back when you stop" },
+    { k: "Your savings record's deposit", note: "comes back when you stop" },
+    { k: "This wallet's USDC account", note: "a deposit in an account you own" },
+    { k: "Network fee and Solana's minimum", note: "most of it stays in your wallet" },
+  ];
+  const lamports = parts ? [parts.saves, parts.record, parts.usdcAccount, parts.room].map((v) => BigInt(v)) : null;
+  const f = needFigures(need, have, lamports);
+  const money = solInMoney(Number(f.send * MILLI_SOL), solUsd);
+  const rows =
+    f.parts && lamports
+      ? labels.map((l, i) => ({ ...l, v: f.parts![i]!, lamports: lamports[i]! })).filter((r) => r.lamports > 0n)
+      : [];
   return (
     <div className="sp-start-sol" role="status">
-      <p className="title">First, a little SOL for the network</p>
+      <p className="title">Starting needs {milliSolText(f.total)} SOL</p>
       <p>
-        Send at least <strong>{(missing / 1e9).toFixed(3)} SOL</strong>
-        {money ? ` (${money})` : ""} to this wallet. Solana charges its own network fees in SOL,
-        and Scrip does not pay them for you; none of it goes to Scrip. Most of it is a deposit
-        that comes back if you stop; the rest prepays the fees of your next automatic saves.
+        This wallet has {milliSolText(f.have)} SOL. Send <strong>{milliSolText(f.send)} SOL</strong>
+        {money ? ` (${money})` : ""} more to it.
       </p>
+      {rows.length > 0 ? (
+        <dl className="sp-start-need">
+          {rows.map((r) => (
+            <div key={r.k}>
+              <dt>
+                {r.k}
+                <span>{r.note}</span>
+              </dt>
+              <dd>{milliSolText(r.v)} SOL</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       <div className="addr">
         <QrClient text={`solana:${address}`} size={112} label="This wallet's address" />
         <div>
