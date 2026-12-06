@@ -8,7 +8,20 @@ import { walletBrowseLinks } from "@/components/save/wallets";
 import { type Connected, signAndRelay, useCurveWallet } from "./wallet-flow";
 import { CURVE_SAVERS } from "@/lib/paused";
 
-type Live = { tokensRaw: string | null; stockRaw: string | null; feeBps: number; quoteReserveRaw: string; thresholdRaw: string; migrated: boolean; creator: string; creatorWaitingRaw: string | null; kind: string };
+type Live = {
+  tokensRaw: string | null;
+  stockRaw: string | null;
+  lamports: string | null;
+  usdcRaw: string | null;
+  solUsd: number | null;
+  feeBps: number;
+  quoteReserveRaw: string;
+  thresholdRaw: string;
+  migrated: boolean;
+  creator: string;
+  creatorWaitingRaw: string | null;
+  kind: string;
+};
 
 const BUYS = [5, 25, 100] as const;
 const SELLS = [25, 50, 100] as const;
@@ -16,9 +29,12 @@ const SELLS = [25, 50, 100] as const;
 const units = (raw: string | null | undefined, decimals: number, dp: number) => (raw ? (Number(raw) / 10 ** decimals).toLocaleString("en-US", { maximumFractionDigits: dp }) : "0");
 
 /**
- * BUY OR SELL A LAUNCH — buy with USDC (Jupiter turns it into the stock, the stock buys the
- * token, one approval), sell back into the curve for the stock, which stays in the seller's
- * wallet. Balances and the fee are read from the chain after every trade, never assumed, and the
+ * BUY OR SELL A LAUNCH — buy with SOL or USDC (Jupiter turns it into the stock, the stock buys
+ * the token, one approval), sell back into the curve for SOL (the stock goes on into SOL in the
+ * same approval) or for the stock, which stays in the seller's wallet. Amounts are dollars; paid
+ * in SOL, the page shows the SOL beside them at Jupiter's price and the wallet shows it exactly.
+ * Most people who buy a new token hold SOL, so SOL comes first. Balances and the fee are read
+ * from the chain after every trade, never assumed, and the
  * page around it (the progress to graduation, what waits for savers) is re-read the moment a
  * trade lands or the curve changes, so nobody has to reload to see 100%.
  *
@@ -53,11 +69,13 @@ export function TradePanel({
   const router = useRouter();
   const { wallets, connected, choose } = useCurveWallet();
   const [tab, setTab] = useState<"buy" | "sell">("buy");
+  const [pay, setPay] = useState<"sol" | "usdc">("sol");
+  const [receive, setReceive] = useState<"sol" | "stock">("sol");
   const [usd, setUsd] = useState<number>(25);
   const [other, setOther] = useState("");
   const [share, setShare] = useState<number>(100);
   const [live, setLive] = useState<Live | null>(null);
-  const [phase, setPhase] = useState<"idle" | "wallet" | "swapping" | "building" | "signing">("idle");
+  const [phase, setPhase] = useState<"idle" | "wallet" | "swapping" | "selling" | "converting" | "building" | "signing">("idle");
   const [why, setWhy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const owner = connected?.account.address ?? null;
@@ -82,40 +100,88 @@ export function TradePanel({
     seen.current = key;
   }, [live, router]);
 
+  // Pay with what the wallet can pay with: SOL, unless its SOL cannot cover the amount and its USDC
+  // can. Decided once per wallet, from its first balances, and never over the buyer's own choice.
+  const picked = useRef<string | null>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!owner || picked.current === owner || touched.current || live?.lamports == null || !live.solUsd) return;
+    picked.current = owner;
+    const solDollars = (Number(live.lamports) / 1e9) * live.solUsd;
+    const usdcDollars = Number(live.usdcRaw ?? "0") / 1e6;
+    if (solDollars < usd + 1 && usdcDollars >= usd) setPay("usdc");
+  }, [owner, live, usd]);
+
   const isFull = live ? !live.migrated && BigInt(live.quoteReserveRaw) >= BigInt(live.thresholdRaw) : full;
   // What the server read until the first live answer, so a graduated launch never reads as a curve.
   const graduated = live ? live.migrated : migrated;
   const tokens = live?.tokensRaw ? BigInt(live.tokensRaw) : 0n;
   const sellRaw = (tokens * BigInt(share)) / 100n;
 
-  /** POST to the builder: the transactions, a request to swap first, or why not. */
-  const ask = async (body: Record<string, unknown>): Promise<{ ok: true; j: Record<string, unknown> } | { ok: false; swapFirst: boolean; why: string }> => {
+  /** POST to the builder: the transactions, a request to swap or sell first, or why not. */
+  const ask = async (body: Record<string, unknown>): Promise<{ ok: true; j: Record<string, unknown> } | { ok: false; swapFirst: boolean; sellFirst: boolean; why: string }> => {
     try {
       const res = await fetch("/api/curve/tx", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (res.status === 409 && j.swapFirst) return { ok: false, swapFirst: true, why: "" };
-      if (!res.ok || !Array.isArray(j.transactions)) return { ok: false, swapFirst: false, why: typeof j.error === "string" ? j.error : "It could not be built." };
+      if (res.status === 409 && (j.swapFirst || j.sellFirst)) return { ok: false, swapFirst: Boolean(j.swapFirst), sellFirst: Boolean(j.sellFirst), why: "" };
+      if (!res.ok || !Array.isArray(j.transactions)) return { ok: false, swapFirst: false, sellFirst: false, why: typeof j.error === "string" ? j.error : "It could not be built." };
       return { ok: true, j };
     } catch {
-      return { ok: false, swapFirst: false, why: "The network dropped the request. Nothing was sent." };
+      return { ok: false, swapFirst: false, sellFirst: false, why: "The network dropped the request. Nothing was sent." };
     }
   };
 
+  /** The stock this wallet holds now, read from the chain, or null when it could not be read. */
+  const stockHeld = async (address: string): Promise<bigint | null> => {
+    const res = await fetch(`/api/curve/state/${pool}?owner=${address}`, { cache: "no-store" }).catch(() => null);
+    if (!res?.ok) return null;
+    const j = (await res.json().catch(() => null)) as Live | null;
+    if (!j) return null;
+    setLive(j);
+    return j.stockRaw === null ? null : BigInt(j.stockRaw);
+  };
+
   /**
-   * A buy in USDC that one transaction cannot carry is two approvals: the swap into the stock lands
-   * first, then the buy is built for the stock really in the wallet, so each one checks clean in
-   * the wallet. Never two dependent transactions under one prompt.
+   * A buy that one transaction cannot carry is two approvals: the swap into the stock lands first,
+   * then the buy is built for the stock really in the wallet, so each one checks clean in the
+   * wallet. A sale into SOL that one cannot carry is the same the other way: the sale for the stock
+   * lands first, then exactly the stock it paid (read from the chain before and after) goes into
+   * SOL. Never two dependent transactions under one prompt.
    */
   const go = async (c: Connected | null) => {
     setWhy(null);
     setDone(null);
     if (!c) return setPhase("wallet");
     if (tab === "sell" && sellRaw <= 0n) return setWhy(`This wallet holds no ${symbol}.`);
+    const address = c.account.address;
     setPhase("building");
-    let built = await ask(tab === "buy" ? { action: "buy", owner: c.account.address, pool, usd } : { action: "sell", owner: c.account.address, pool, tokens: sellRaw.toString() });
+    let built = await ask(tab === "buy" ? { action: "buy", owner: address, pool, usd, pay } : { action: "sell", owner: address, pool, tokens: sellRaw.toString(), to: receive });
+    if (!built.ok && built.sellFirst) {
+      const before = await stockHeld(address);
+      setPhase("selling");
+      const sale = await ask({ action: "sell", owner: address, pool, tokens: sellRaw.toString(), to: "stock" });
+      if (!sale.ok) {
+        setPhase("idle");
+        return setWhy(sale.why);
+      }
+      const sold = await signAndRelay(c, cluster, sale.j.transactions as string[]);
+      if (!sold.ok) {
+        setPhase("idle");
+        return setWhy(sold.why || null);
+      }
+      const after = await stockHeld(address);
+      const arrived = before !== null && after !== null && after > before ? after - before : BigInt(String(sale.j.stockMin ?? "0"));
+      setPhase("converting");
+      built = await ask({ action: "tosol", owner: address, stock, stockRaw: arrived.toString() });
+      if (!built.ok) {
+        setPhase("idle");
+        router.refresh();
+        return setWhy(`${built.why} The sale went through: the ${stockName} is in your wallet.`);
+      }
+    }
     if (!built.ok && built.swapFirst) {
       setPhase("swapping");
-      const swap = await ask({ action: "swap", owner: c.account.address, stock, usd });
+      const swap = await ask({ action: "swap", owner: address, stock, usd, pay });
       if (!swap.ok) {
         setPhase("idle");
         return setWhy(swap.why);
@@ -126,7 +192,7 @@ export function TradePanel({
         return setWhy(sent.why || null);
       }
       setPhase("building");
-      built = await ask({ action: "buy", owner: c.account.address, pool, stockRaw: String(swap.j.minOut) });
+      built = await ask({ action: "buy", owner: address, pool, stockRaw: String(swap.j.minOut) });
       if (!built.ok) {
         setPhase("idle");
         await refresh();
@@ -143,7 +209,7 @@ export function TradePanel({
     await refresh();
     if (!sent.ok) return setWhy(sent.why || null);
     router.refresh();
-    setDone(tab === "buy" ? `Bought. ${symbol} is in your wallet.` : `Sold. The ${stockName} is in your wallet.`);
+    setDone(tab === "buy" ? `Bought. ${symbol} is in your wallet.` : receive === "sol" ? "Sold. The SOL is in your wallet." : `Sold. The ${stockName} is in your wallet.`);
   };
 
   /**
@@ -172,7 +238,12 @@ export function TradePanel({
     setDone(`Graduated. ${symbol} now trades in its Meteora DAMM v2 pool, every position locked for good.`);
   };
 
-  const busy = phase === "swapping" || phase === "building" || phase === "signing";
+  const busy = phase === "swapping" || phase === "selling" || phase === "converting" || phase === "building" || phase === "signing";
+  const paysWith = pay === "sol" ? "SOL" : "USDC";
+  // Dollars first; paid in SOL, the SOL beside them at the price the builder converts at.
+  const inSol = live?.solUsd ? `≈ ${(usd / live.solUsd).toLocaleString("en-US", { maximumFractionDigits: 4 })} SOL` : "in SOL";
+  // Signed out there is no amount yet: the note says what a sale does, not "0".
+  const selling = owner ? `${units(sellRaw.toString(), 6, 2)} ${symbol}` : `your ${symbol}`;
 
   /** The launcher's share of the fees, claimed to their own wallet in one approval. */
   const claim = async (c: Connected | null) => {
@@ -271,7 +342,7 @@ export function TradePanel({
           <div className="sp-cv-pay">
             <span className="k">You pay</span>
             <span className="v">
-              ${usd.toFixed(2)} <small>USDC</small>
+              ${usd.toFixed(2)} <small>{pay === "sol" ? inSol : "USDC"}</small>
             </span>
           </div>
           <div className="sp-cv-amounts">
@@ -303,10 +374,27 @@ export function TradePanel({
               }}
             />
           </div>
+          <div className="sp-cv-with" role="group" aria-label="Pay with">
+            <span className="k">Pay with</span>
+            {(["sol", "usdc"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={pay === p}
+                className={`sp-cv-amount${pay === p ? " is-on" : ""}`}
+                onClick={() => {
+                  touched.current = true;
+                  setPay(p);
+                }}
+              >
+                {p === "sol" ? "SOL" : "USDC"}
+              </button>
+            ))}
+          </div>
           <p className="sp-cv-note">
             {graduated
-              ? `Paid in USDC. Jupiter routes it to ${symbol} through its Meteora DAMM v2 pool.`
-              : `Paid in USDC. Jupiter turns it into ${stockName}, which buys ${symbol}${live ? ` at the fee now, ${(live.feeBps / 100).toFixed(2)}%` : ""}.`}
+              ? `Paid in ${paysWith}. Jupiter routes it to ${symbol} through its Meteora DAMM v2 pool.`
+              : `Paid in ${paysWith}. Jupiter turns it into ${stockName}, which buys ${symbol}${live ? ` at the fee now, ${(live.feeBps / 100).toFixed(2)}%` : ""}.`}
           </p>
         </>
       ) : (
@@ -324,15 +412,28 @@ export function TradePanel({
               </button>
             ))}
           </div>
+          <div className="sp-cv-with" role="group" aria-label="You get">
+            <span className="k">You get</span>
+            {(["sol", "stock"] as const).map((r) => (
+              <button key={r} type="button" aria-pressed={receive === r} className={`sp-cv-amount${receive === r ? " is-on" : ""}`} onClick={() => setReceive(r)}>
+                {r === "sol" ? "SOL" : stockName}
+              </button>
+            ))}
+          </div>
           <p className="sp-cv-note">
-            Sells {units(sellRaw.toString(), 6, 2)} {symbol} {graduated ? "through its Meteora DAMM v2 pool" : "back into the curve"}. You receive {stockName}, which stays in your wallet.
+            {receive === "sol"
+              ? graduated
+                ? `Sells ${selling} through its Meteora DAMM v2 pool, and Jupiter pays you in SOL.`
+                : `Sells ${selling} back into the curve, and Jupiter turns the ${stockName} into SOL. About 0.5% of it stays in your wallet as ${stockName}.`
+              : `Sells ${selling} ${graduated ? "through its Meteora DAMM v2 pool" : "back into the curve"}. You receive ${stockName}, which stays in your wallet.`}
           </p>
         </>
       )}
 
       {owner ? (
         <p className="sp-cv-bal">
-          {units(live?.tokensRaw, 6, 2)} {symbol} · {units(live?.stockRaw, 8, 6)} {stockName}
+          {units(live?.tokensRaw, 6, 2)} {symbol} · {units(live?.lamports, 9, 4)} SOL
+          {tab === "buy" && pay === "usdc" ? ` · ${units(live?.usdcRaw, 6, 2)} USDC` : ""} · {units(live?.stockRaw, 8, 6)} {stockName}
         </p>
       ) : null}
 
@@ -371,7 +472,21 @@ export function TradePanel({
       {done ? <p className="sp-cv-done">{done}</p> : null}
 
       <CutButton disabled={busy} onClick={() => go(connected)}>
-        {phase === "swapping" ? `1 of 2: $${usd} into ${stockName}…` : phase === "building" ? "Preparing…" : phase === "signing" ? "Waiting for your wallet…" : !connected ? "Connect a wallet" : tab === "buy" ? `Buy ${symbol}` : `Sell ${symbol}`}
+        {phase === "swapping"
+          ? `1 of 2: $${usd} into ${stockName}…`
+          : phase === "selling"
+            ? `1 of 2: selling ${symbol}…`
+            : phase === "converting"
+              ? `2 of 2: ${stockName} into SOL…`
+              : phase === "building"
+                ? "Preparing…"
+                : phase === "signing"
+                  ? "Waiting for your wallet…"
+                  : !connected
+                    ? "Connect a wallet"
+                    : tab === "buy"
+                      ? `Buy ${symbol}`
+                      : `Sell ${symbol}`}
       </CutButton>
     </div>
   );

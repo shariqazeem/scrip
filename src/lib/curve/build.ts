@@ -15,7 +15,16 @@ import {
   derivePositionNftAccount,
   getCurrentPoint,
 } from "@meteora-ag/dynamic-bonding-curve-sdk";
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  NATIVE_MINT,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
+  createCloseAccountInstruction,
+  createSyncNativeInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import {
   type AddressLookupTableAccount,
   ComputeBudgetProgram,
@@ -36,7 +45,7 @@ import { curveTable } from "./table";
 import { nameOf } from "@/lib/save/names";
 import type { ChainLaunch } from "./launches";
 import { curveClient, partnerPositionOf } from "./launches";
-import { type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID, curveQuote, tokenBadge } from "./preset";
+import { CURVE_STOCKS, type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID, curveQuote, tokenBadge } from "./preset";
 
 export { launchNameProblem };
 
@@ -52,15 +61,20 @@ export { launchNameProblem };
  *            When the launcher sends the fees to someone else, the same transaction ends with
  *            Meteora's `transfer_pool_creator` to that wallet: from then on it owns the launch's
  *            fees and its locked position at graduation, and claims them itself.
- *   buy      USDC into the stock (Jupiter), then the stock into the curve (DBC, partial fill, so a
- *            buy past graduation fills the curve and returns the rest); once graduated, Jupiter
- *            routes USDC to the token directly.
- *   sell     the token back into the curve for the stock, which stays in the seller's wallet.
+ *   buy      SOL or USDC into the stock (Jupiter), then the stock into the curve (DBC, partial
+ *            fill, so a buy past graduation fills the curve and returns the rest); once
+ *            graduated, Jupiter routes SOL or USDC to the token directly.
+ *   sell     the token back into the curve for the stock, which stays in the seller's wallet, or
+ *            on into SOL (Jupiter) in the same transaction.
  *   graduate a full curve into a Meteora DAMM v2 pool, every position locked. Meteora's own
  *            service graduates a stock-priced curve worth $750 or more by itself; anything
  *            smaller (a demonstration) waits for someone to call the migration, and this is that
  *            call, from the launch's page. Its two position NFT mints are keypairs the browser
  *            makes and signs with after the wallet, like a launch's mint.
+ *
+ * SOL is never handed to Jupiter to wrap: the transaction wraps exactly what is paid into the
+ * owner's own wrapped-SOL account first and closes that account last, so the wallet starts and
+ * ends with plain SOL and the account's rent comes back in the same transaction.
  *
  * Every answer is ONE transaction, simulated against the wallet as it is now. When a step is too
  * long for one (a launch with its first buy and a Jupiter route), the caller takes two separate
@@ -75,12 +89,42 @@ export { launchNameProblem };
 export const TOO_LONG = "too long for one transaction";
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const SOL_MINT = NATIVE_MINT.toBase58();
 const MAX_TX_BYTES = 1_232;
 /** Room for what a wallet adds to an unsigned transaction (Phantom's Lighthouse checks). */
 const WALLET_HEADROOM_BYTES = 200;
 const MICRO_LAMPORTS = 50_000;
 const SLIPPAGE_BPS = 100;
 const CURVE_SLIPPAGE_BPS = 300;
+/**
+ * The curve's side of a sale into SOL. The route after it spends exactly the curve's guaranteed
+ * minimum, so whatever the curve pays above that minimum stays in the seller's wallet as stock:
+ * tighter than a sale into the stock, so that sliver stays near half a percent.
+ */
+const CURVE_TO_SOL_SLIPPAGE_BPS = 50;
+/** How many accounts a route may take on its own, as the first of two approvals. */
+const ROUTE_ACCOUNTS = 28;
+/**
+ * How many a SOL route may take beside a curve trade, so the two fit in one approval. Measured on
+ * 6 December 2026: buying WILL with SOL took 1,057 bytes with a 28-account route (two hops), over
+ * the 1,032 left after the wallet's room, and 1,010 with a 20-account one (Orca's SOL pool
+ * direct); a sale into SOL, 937. Quoted the same hour across the four stocks, the smaller route
+ * filled at most 0.06% less. A route that still does not fit makes two approvals instead.
+ */
+const ROUTE_ACCOUNTS_BESIDE_CURVE = 20;
+
+/** What a buyer pays with: USDC in its base units, or SOL in lamports. */
+export type Pay = { readonly usdc: bigint } | { readonly lamports: bigint };
+
+/** The payment a request names, SOL first; null when it names no amount. */
+export function payOf(input: { usdc?: bigint; lamports?: bigint }): Pay | null {
+  if (input.lamports !== undefined && input.lamports > 0n) return { lamports: input.lamports };
+  if (input.usdc !== undefined && input.usdc > 0n) return { usdc: input.usdc };
+  return null;
+}
+const payMint = (p: Pay) => ("lamports" in p ? SOL_MINT : USDC_MINT);
+const payAmount = (p: Pay) => ("lamports" in p ? p.lamports : p.usdc);
+const payName = (p: Pay) => ("lamports" in p ? "SOL" : "USDC");
 
 /**
  * The token's metadata address: a page of scrip.work that describes it, built from what was chosen.
@@ -105,24 +149,60 @@ export function metadataUri(site: string, input: { name: string; symbol: string;
 }
 
 type Group = { ixs: TransactionInstruction[]; alts: AddressLookupTableAccount[] };
+type Leg = Group & { minOut: bigint; expectedOut: bigint };
 
-/** USDC into a curve stock, landing in the owner's own account: the instructions and the guaranteed minimum. */
-async function usdcIntoStock(conn: Connection, owner: PublicKey, stock: CurveStock, usdc: bigint): Promise<Outcome<Group & { minOut: bigint; expectedOut: bigint }>> {
-  const quote = curveQuote(stock);
-  const q = await jup.quote({ inputMint: USDC_MINT, outputMint: quote.mint, amount: usdc, slippageBps: SLIPPAGE_BPS, maxAccounts: 28 });
+/** Exactly `lamports` of the owner's SOL into their own wrapped-SOL account, made if it is missing. */
+function wrapSol(owner: PublicKey, lamports: bigint): TransactionInstruction[] {
+  const account = getAssociatedTokenAddressSync(NATIVE_MINT, owner);
+  return [createAssociatedTokenAccountIdempotentInstruction(owner, account, owner, NATIVE_MINT), SystemProgram.transfer({ fromPubkey: owner, toPubkey: account, lamports }), createSyncNativeInstruction(account)];
+}
+
+/** Close the owner's wrapped-SOL account: everything in it, and its rent, back to the wallet as SOL. */
+function unwrapSol(owner: PublicKey): TransactionInstruction {
+  return createCloseAccountInstruction(getAssociatedTokenAddressSync(NATIVE_MINT, owner), owner, owner);
+}
+
+/**
+ * A Jupiter route as instructions, landing in the owner's own account of `to`: the instructions,
+ * the guaranteed minimum and the expected amount. When SOL is paid, it is wrapped first; when SOL
+ * is paid or received, the wrapped-SOL account is closed last, so the wallet only ever holds SOL.
+ */
+async function routeLeg(conn: Connection, owner: PublicKey, input: { from: string; to: string; amount: bigint; slippageBps: number; maxAccounts: number }): Promise<Outcome<Leg>> {
+  const q = await jup.quote({ inputMint: input.from, outputMint: input.to, amount: input.amount, slippageBps: input.slippageBps, maxAccounts: input.maxAccounts });
   if (!q.ok) return held(q.why);
-  const mint = new PublicKey(quote.mint);
-  const account = getAssociatedTokenAddressSync(mint, owner, false, TOKEN_2022_PROGRAM_ID);
+  const mint = new PublicKey(input.to);
+  // The four stocks are Token-2022 mints; a launch's own token and wrapped SOL are not.
+  const program = isCurveQuoteMint(input.to) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+  const account = getAssociatedTokenAddressSync(mint, owner, false, program);
   const sw = await jup.swapInstructions({ quote: q.value, userPublicKey: owner, destinationTokenAccount: account });
   if (!sw.ok) return held(sw.why);
   const alts = await jup.lookupTables(conn, sw.value.lookupTableAddresses);
   if (!alts.ok) return held(alts.why);
+  const paysSol = input.from === SOL_MINT;
+  const getsSol = input.to === SOL_MINT;
+  // Jupiter's setup opens the same accounts this leg opens itself; once is enough.
+  const opened = new Set([account.toBase58(), ...(paysSol ? [getAssociatedTokenAddressSync(NATIVE_MINT, owner).toBase58()] : [])]);
+  const setup = sw.value.setup.filter((ix) => !(ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM_ID) && opened.has(ix.keys[1]?.pubkey.toBase58() ?? "")));
   return ok({
-    ixs: [createAssociatedTokenAccountIdempotentInstruction(owner, account, owner, mint, TOKEN_2022_PROGRAM_ID), ...sw.value.setup, sw.value.swap, ...(sw.value.cleanup ? [sw.value.cleanup] : [])],
+    ixs: [
+      ...(paysSol ? wrapSol(owner, input.amount) : []),
+      createAssociatedTokenAccountIdempotentInstruction(owner, account, owner, mint, program),
+      ...setup,
+      sw.value.swap,
+      ...(sw.value.cleanup ? [sw.value.cleanup] : []),
+      ...(paysSol || getsSol ? [unwrapSol(owner)] : []),
+    ],
     alts: alts.value,
     minOut: BigInt(q.value.otherAmountThreshold),
     expectedOut: BigInt(q.value.outAmount),
   });
+}
+
+const isCurveQuoteMint = (mint: string) => CURVE_STOCKS.some((s) => curveQuote(s).mint === mint);
+
+/** What a buyer pays with, into a curve stock in their own account. */
+function payIntoStock(conn: Connection, owner: PublicKey, stock: CurveStock, pay: Pay, maxAccounts = ROUTE_ACCOUNTS): Promise<Outcome<Leg>> {
+  return routeLeg(conn, owner, { from: payMint(pay), to: curveQuote(stock).mint, amount: payAmount(pay), slippageBps: SLIPPAGE_BPS, maxAccounts });
 }
 
 /** An SDK transaction's own instructions, without its compute budget: the caller sets one for the whole. */
@@ -153,7 +233,7 @@ async function assemble(conn: Connection, owner: PublicKey, groups: readonly Gro
     const sim = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true, commitment: "confirmed" });
     const refusal = readSimulation(sim.value.err, sim.value.logs);
     if (refusal) {
-      if (refusal.kind === "sol") return held("This wallet needs a little more SOL for the network fee and the new accounts.");
+      if (refusal.kind === "sol") return held(paysWith === "SOL" ? "This wallet holds less SOL than that, counting the network fee and any new accounts." : "This wallet needs a little more SOL for the network fee and the new accounts.");
       if (refusal.kind === "usdc") return held(`This wallet holds less ${paysWith} than that.`);
       if (refusal.kind === "price") return held("The price moved before it could be checked. Try again.");
       return held(`The chain refused it in a dry run: ${refusal.detail}`);
@@ -168,14 +248,25 @@ async function assemble(conn: Connection, owner: PublicKey, groups: readonly Gro
 export type Built = { readonly transactions: string[]; readonly simulated: boolean };
 const b64 = (txs: readonly VersionedTransaction[]) => txs.map((t) => Buffer.from(t.serialize()).toString("base64"));
 
-/** USDC into a curve stock, in the owner's own wallet: the first of two approvals when one transaction cannot carry a step. */
-export async function buildSwap(conn: Connection, input: { owner: PublicKey; stock: CurveStock; usdc: bigint }): Promise<Outcome<Built & { minOut: bigint }>> {
-  if (input.usdc <= 0n) return held("Choose an amount.");
-  const leg = await usdcIntoStock(conn, input.owner, input.stock, input.usdc);
+/** SOL or USDC into a curve stock, in the owner's own wallet: the first of two approvals when one transaction cannot carry a buy. */
+export async function buildSwap(conn: Connection, input: { owner: PublicKey; stock: CurveStock; usdc?: bigint; lamports?: bigint }): Promise<Outcome<Built & { minOut: bigint }>> {
+  const pay = payOf(input);
+  if (!pay) return held("Choose an amount.");
+  const leg = await payIntoStock(conn, input.owner, input.stock, pay);
   if (!leg.ok) return leg;
-  const built = await assemble(conn, input.owner, [leg.value], 600_000);
+  const built = await assemble(conn, input.owner, [leg.value], 600_000, payName(pay));
   if (!built.ok) return built;
   return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, minOut: leg.value.minOut });
+}
+
+/** A curve stock into SOL, from the owner's own wallet: the second of two approvals when one transaction cannot carry a sale into SOL. */
+export async function buildStockToSol(conn: Connection, input: { owner: PublicKey; stock: CurveStock; stockRaw: bigint }): Promise<Outcome<Built & { lamportsMin: bigint }>> {
+  if (input.stockRaw <= 0n) return held(`There is no ${nameOf(input.stock)} to turn into SOL.`);
+  const leg = await routeLeg(conn, input.owner, { from: curveQuote(input.stock).mint, to: SOL_MINT, amount: input.stockRaw, slippageBps: SLIPPAGE_BPS, maxAccounts: ROUTE_ACCOUNTS });
+  if (!leg.ok) return leg;
+  const built = await assemble(conn, input.owner, [leg.value], 600_000, nameOf(input.stock));
+  if (!built.ok) return built;
+  return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, lamportsMin: leg.value.minOut });
 }
 
 /**
@@ -268,28 +359,24 @@ export async function buildLaunch(
   });
 }
 
-/** A buy of a launch, paid in USDC (or in its stock, `stockRaw`). */
-export async function buildBuy(conn: Connection, input: { owner: PublicKey; launch: ChainLaunch; table?: string | null; usdc?: bigint; stockRaw?: bigint }): Promise<Outcome<Built & { tokensMin: bigint }>> {
+/** A buy of a launch, paid in SOL or USDC (or in its stock, `stockRaw`). */
+export async function buildBuy(conn: Connection, input: { owner: PublicKey; launch: ChainLaunch; table?: string | null; usdc?: bigint; lamports?: bigint; stockRaw?: bigint }): Promise<Outcome<Built & { tokensMin: bigint }>> {
   const { launch } = input;
   if (launch.migrated) {
-    // Graduated: the pool is Meteora DAMM v2, which Jupiter routes, from USDC straight to the token.
-    if (!input.usdc) return held("Buy a graduated launch with USDC.");
-    const q = await jup.quote({ inputMint: USDC_MINT, outputMint: launch.baseMint, amount: input.usdc, slippageBps: CURVE_SLIPPAGE_BPS, maxAccounts: 40 });
-    if (!q.ok) return held(q.why);
-    const account = getAssociatedTokenAddressSync(new PublicKey(launch.baseMint), input.owner, false);
-    const sw = await jup.swapInstructions({ quote: q.value, userPublicKey: input.owner, destinationTokenAccount: account });
-    if (!sw.ok) return held(sw.why);
-    const alts = await jup.lookupTables(conn, sw.value.lookupTableAddresses);
-    if (!alts.ok) return held(alts.why);
-    const ixs = [createAssociatedTokenAccountIdempotentInstruction(input.owner, account, input.owner, new PublicKey(launch.baseMint)), ...sw.value.setup, sw.value.swap, ...(sw.value.cleanup ? [sw.value.cleanup] : [])];
-    const built = await assemble(conn, input.owner, [{ ixs, alts: alts.value }], 600_000);
+    // Graduated: the pool is Meteora DAMM v2, which Jupiter routes, from SOL or USDC straight to the token.
+    const pay = payOf(input);
+    if (!pay) return held("Buy a graduated launch with SOL or USDC.");
+    const leg = await routeLeg(conn, input.owner, { from: payMint(pay), to: launch.baseMint, amount: payAmount(pay), slippageBps: CURVE_SLIPPAGE_BPS, maxAccounts: 40 });
+    if (!leg.ok) return leg;
+    const built = await assemble(conn, input.owner, [leg.value], 600_000, payName(pay));
     if (!built.ok) return built;
-    return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, tokensMin: BigInt(q.value.otherAmountThreshold) });
+    return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, tokensMin: leg.value.minOut });
   }
   const groups: Group[] = [];
   let amountIn = input.stockRaw ?? 0n;
-  if (!amountIn && input.usdc && input.usdc > 0n) {
-    const leg = await usdcIntoStock(conn, input.owner, launch.stock, input.usdc);
+  const pay = amountIn > 0n ? null : payOf(input);
+  if (pay) {
+    const leg = await payIntoStock(conn, input.owner, launch.stock, pay, "lamports" in pay ? ROUTE_ACCOUNTS_BESIDE_CURVE : ROUTE_ACCOUNTS);
     if (!leg.ok) return leg;
     groups.push(leg.value);
     amountIn = leg.value.minOut;
@@ -309,42 +396,55 @@ export async function buildBuy(conn: Connection, input: { owner: PublicKey; laun
     return held(`The buy could not be built (${err instanceof Error ? err.message : String(err)}).`);
   }
   groups.push({ ixs, alts: await curveTable(conn, input.table) });
-  const built = await assemble(conn, input.owner, groups, groups.length > 1 ? 700_000 : 300_000, groups.length > 1 ? "USDC" : nameOf(launch.stock));
+  const built = await assemble(conn, input.owner, groups, groups.length > 1 ? 700_000 : 300_000, pay ? payName(pay) : nameOf(launch.stock));
   if (!built.ok) return built;
   return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, tokensMin });
 }
 
-/** A sale of a launch back into its curve: the seller receives the stock. */
-export async function buildSell(conn: Connection, input: { owner: PublicKey; launch: ChainLaunch; table?: string | null; tokensRaw: bigint }): Promise<Outcome<Built & { stockMin: bigint }>> {
+/**
+ * A sale of a launch: back into its curve (or, graduated, through its pool) for the stock, which
+ * stays in the seller's wallet, or on into SOL in the same transaction (`to: "sol"`). A sale into
+ * SOL that one transaction cannot carry answers `TOO_LONG`: the caller sells for the stock first,
+ * then turns what arrived into SOL (`buildStockToSol`).
+ */
+export async function buildSell(conn: Connection, input: { owner: PublicKey; launch: ChainLaunch; table?: string | null; tokensRaw: bigint; to?: "sol" | "stock" }): Promise<Outcome<Built & { stockMin: bigint; lamportsMin: bigint }>> {
   const { launch } = input;
   if (input.tokensRaw <= 0n) return held("Choose an amount to sell.");
+  const toSol = input.to === "sol";
+  const sells = launch.symbol ?? "of this launch";
+  const stockMint = curveQuote(launch.stock).mint;
   if (launch.migrated) {
-    const q = await jup.quote({ inputMint: launch.baseMint, outputMint: curveQuote(launch.stock).mint, amount: input.tokensRaw, slippageBps: CURVE_SLIPPAGE_BPS, maxAccounts: 40 });
-    if (!q.ok) return held(q.why);
-    const mint = new PublicKey(curveQuote(launch.stock).mint);
-    const account = getAssociatedTokenAddressSync(mint, input.owner, false, TOKEN_2022_PROGRAM_ID);
-    const sw = await jup.swapInstructions({ quote: q.value, userPublicKey: input.owner, destinationTokenAccount: account });
-    if (!sw.ok) return held(sw.why);
-    const alts = await jup.lookupTables(conn, sw.value.lookupTableAddresses);
-    if (!alts.ok) return held(alts.why);
-    const ixs = [createAssociatedTokenAccountIdempotentInstruction(input.owner, account, input.owner, mint, TOKEN_2022_PROGRAM_ID), ...sw.value.setup, sw.value.swap, ...(sw.value.cleanup ? [sw.value.cleanup] : [])];
-    const built = await assemble(conn, input.owner, [{ ixs, alts: alts.value }], 600_000);
+    const leg = await routeLeg(conn, input.owner, { from: launch.baseMint, to: toSol ? SOL_MINT : stockMint, amount: input.tokensRaw, slippageBps: CURVE_SLIPPAGE_BPS, maxAccounts: 40 });
+    if (!leg.ok) return leg;
+    const built = await assemble(conn, input.owner, [leg.value], 600_000, sells);
     if (!built.ok) return built;
-    return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, stockMin: BigInt(q.value.otherAmountThreshold) });
+    return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, stockMin: toSol ? 0n : leg.value.minOut, lamportsMin: toSol ? leg.value.minOut : 0n });
   }
   const dbc = curveClient(conn);
+  let groups: Group[];
+  let stockMin: bigint;
   try {
     const [virtualPool, config, currentPoint] = await Promise.all([dbc.state.getPool(launch.pool), dbc.state.getPoolConfig(launch.config), getCurrentPoint(conn, ActivationType.Timestamp)]);
     if (!virtualPool || !config) return held("This launch could not be read.");
-    const q = dbc.pool.swapQuote2({ virtualPool, config, swapBaseForQuote: true, hasReferral: false, eligibleForFirstSwapWithMinFee: false, currentPoint, slippageBps: CURVE_SLIPPAGE_BPS, swapMode: SwapMode.ExactIn, amountIn: new BN(input.tokensRaw.toString()) });
-    const stockMin = BigInt((q.minimumAmountOut ?? new BN(0)).toString());
+    const q = dbc.pool.swapQuote2({ virtualPool, config, swapBaseForQuote: true, hasReferral: false, eligibleForFirstSwapWithMinFee: false, currentPoint, slippageBps: toSol ? CURVE_TO_SOL_SLIPPAGE_BPS : CURVE_SLIPPAGE_BPS, swapMode: SwapMode.ExactIn, amountIn: new BN(input.tokensRaw.toString()) });
+    stockMin = BigInt((q.minimumAmountOut ?? new BN(0)).toString());
     const tx = await dbc.pool.swap2({ owner: input.owner, pool: new PublicKey(launch.pool), swapBaseForQuote: true, referralTokenAccount: null, swapMode: SwapMode.ExactIn, amountIn: new BN(input.tokensRaw.toString()), minimumAmountOut: new BN(stockMin.toString()) });
-    const built = await assemble(conn, input.owner, [{ ixs: own(tx.instructions), alts: await curveTable(conn, input.table) }], 300_000, input.launch.symbol ?? "of this launch");
-    if (!built.ok) return built;
-    return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, stockMin });
+    groups = [{ ixs: own(tx.instructions), alts: await curveTable(conn, input.table) }];
   } catch (err) {
     return held(`The sale could not be built (${err instanceof Error ? err.message : String(err)}).`);
   }
+  let lamportsMin = 0n;
+  if (toSol) {
+    if (stockMin <= 0n) return held(`That sale is too small to turn into SOL. Sell it for ${nameOf(launch.stock)} instead.`);
+    // The route spends the curve's guaranteed minimum, which the curve must deliver or the whole sale reverts.
+    const leg = await routeLeg(conn, input.owner, { from: stockMint, to: SOL_MINT, amount: stockMin, slippageBps: SLIPPAGE_BPS, maxAccounts: ROUTE_ACCOUNTS_BESIDE_CURVE });
+    if (!leg.ok) return leg;
+    groups.push(leg.value);
+    lamportsMin = leg.value.minOut;
+  }
+  const built = await assemble(conn, input.owner, groups, toSol ? 700_000 : 300_000, sells);
+  if (!built.ok) return built;
+  return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, stockMin, lamportsMin });
 }
 
 /**

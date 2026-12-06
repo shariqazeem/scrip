@@ -11,7 +11,7 @@ moves to Meteora DAMM v2 as launch token / stock, all liquidity locked, and its 
 the Plan.
 
 - Launch: [scrip.work/curve/launch](https://scrip.work/curve/launch), from your own wallet, one approval.
-- Every launch, read from the chain: [scrip.work/curve](https://scrip.work/curve), each with its own page to buy (with USDC) and sell (for the stock).
+- Every launch, read from the chain: [scrip.work/curve](https://scrip.work/curve), each with its own page to buy (with SOL or USDC) and sell (into SOL, or for the stock).
 
 ## The money trail
 
@@ -46,7 +46,7 @@ the Plan by itself, with no signer to trust, is the next step.
 | --- | --- |
 | `/curve` | every launch with its progress to graduation, the money trail, each stock's Plan and every fee that reached it, the preset, the proof |
 | `/curve/launch` | the stock, a name and a symbol, who gets the fees (all to the launcher, all to a wallet they name, or half to savers; `lib/curve/choice.ts`), an optional first buy in USDC; one approval. A wallet named for the fees becomes the pool's creator in the launch transaction (Meteora's `transfer_pool_creator`) and claims for itself |
-| `/curve/<pool>` | a launch read from the chain: its curve drawn (the price path, every real trade, the graduation), progress, the fee this second, the savers' share waiting; buy with USDC, sell for the stock; once the curve is full, graduate it (`buildGraduate`, the two position NFT keys made in the browser and signing after the wallet); the launcher's own share, claimed to their wallet in one approval (`buildClaimCreator`; on a demonstration, to the Plan) |
+| `/curve/<pool>` | a launch read from the chain: its curve drawn (the price path, every real trade, the graduation), progress, the fee this second, the savers' share waiting; buy with SOL or USDC, sell into SOL or for the stock; once the curve is full, graduate it (`buildGraduate`, the two position NFT keys made in the browser and signing after the wallet); the launcher's own share, claimed to their wallet in one approval (`buildClaimCreator`; on a demonstration, to the Plan) |
 | `/api/curve/tx` | builds a launch, a buy or a sale (`src/lib/curve/build.ts`), simulated before the wallet is asked |
 | `/api/curve/send` | relays what the wallet (and, for a launch, the new token's own key) signed; only DBC, DAMM v2 or Jupiter transactions |
 | `/api/curve/meta`, `/api/curve/icon` | a token's metadata and image, made by Scrip from its name, symbol and stock; since 3 Dec 2026 with the launcher's own picture, description, website, X and Telegram when they added any (`lib/curve/content.ts`) |
@@ -58,6 +58,19 @@ A first buy pays in USDC: Jupiter turns it into the stock, and the curve is boug
 guaranteed minimum in the same approval; when that is too long for one transaction it goes as two
 under one prompt. Names that read like a stock (Tesla, Nasdaq, TSLA, "shares") or like Scrip are
 refused: a launch is a token priced in a stock, not a share of it.
+
+A buy on a launch's page pays with SOL (the default, since most people who buy a new token hold
+it) or USDC, chosen in dollars; paid in SOL, the page shows the SOL beside the amount at Jupiter's
+price, and the server converts at the same price. Jupiter turns it into the stock and the stock
+buys the token, in one approval. SOL is never handed to Jupiter to wrap: the transaction wraps
+exactly what is paid into the buyer's own wrapped-SOL account and closes that account at the end,
+so the wallet starts and ends with plain SOL. A sale goes into SOL the same way (the curve pays
+the stock, Jupiter turns the curve's guaranteed minimum into SOL, so about half a percent stays in
+the wallet as stock), or for the stock alone. Beside a curve trade the SOL route may take 20
+accounts, not 28, so both fit in one approval: measured on 6 December 2026, every curve launch
+bought with SOL in 960 to 993 bytes of the 1,032 left after the wallet's room, and the smaller
+route filled at most 0.06% less. A buy or a sale that still does not fit goes as two approvals,
+the second built from what the first really delivered.
 
 ## Why stocks
 
