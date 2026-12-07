@@ -17,7 +17,7 @@ export default async function Image() {
         label="Scrip Curve"
         title="Memecoins priced in stocks."
         stocks={stocks}
-        sub="Launch one, or buy one with SOL. A launcher can keep 80% of every trading fee."
+        sub="Launch one and keep 80% of its trading fees, or buy one with SOL."
         foot={`${ogHost()}/curve`}
       />
     ),
