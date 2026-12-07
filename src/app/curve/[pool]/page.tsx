@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CutLink } from "@/components/brand/cut-button";
 import { CurveChart } from "@/components/curve/curve-chart";
 import { LaunchPicture } from "@/components/curve/launch-picture";
 import { type JoinState, LaunchSaversJoin } from "@/components/curve/launch-savers-join";
@@ -168,6 +169,12 @@ export default async function LaunchPage({ params }: Params) {
             </div>
           </div>
 
+          <div className="sp-cv-jump">
+            <CutLink href="#trade" small quiet>
+              {full ? `Graduate ${symbol}` : `Buy ${symbol}`}
+            </CutLink>
+          </div>
+
           {own && (own.description || own.website || own.x || own.telegram) ? (
             <div className="sp-cv-words">
               {own.description ? <p className="d">{own.description}</p> : null}
@@ -314,7 +321,7 @@ export default async function LaunchPage({ params }: Params) {
           {shape.ok ? <CurveChart shape={shape.value} stockName={stockName} symbol={symbol} migrated={l.migrated} exchange={exchangeFor(l)} market={marketFor(l)} /> : null}
         </div>
 
-        <div className="sp-cv-act">
+        <div className="sp-cv-act" id="trade">
           <TradePanel pool={l.pool} symbol={symbol} stock={l.stock} stockName={stockName} cluster={cluster()} kind={l.kind} savers={toSavers} full={full} migrated={l.migrated} />
           <p className="sp-cv-fine">
             Its launcher&rsquo;s token, not Scrip&rsquo;s. Scrip makes no claim about its price, only about where its fees go.

@@ -23,10 +23,32 @@ type Live = {
   kind: string;
 };
 
+/** What a buy would deliver, as `/api/curve/quote/<pool>` answers it (`lib/curve/quote.ts`). */
+type Quoted = {
+  tokensRaw: string;
+  tokensMinRaw: string;
+  stockIntoCurveRaw: string;
+  stockMarginRaw: string;
+  feePct: number | null;
+  feeMaxPct: number | null;
+  priceMovePct: number;
+  partial: boolean;
+  graduated: boolean;
+};
+
+/** A buy that moves the price more than this says so in words, above the button. */
+const BIG_MOVE_PCT = 10;
+
 const BUYS = [5, 25, 100] as const;
 const SELLS = [25, 50, 100] as const;
 
 const units = (raw: string | null | undefined, decimals: number, dp: number) => (raw ? (Number(raw) / 10 ** decimals).toLocaleString("en-US", { maximumFractionDigits: dp }) : "0");
+/** A launch's token (six decimals): whole tokens once there are a thousand, two places below. */
+const tokenCount = (raw: string) => {
+  const n = Number(raw) / 1e6;
+  return n.toLocaleString("en-US", { maximumFractionDigits: n >= 1000 ? 0 : 2 });
+};
+const pctText = (n: number) => `${n >= 10 ? n.toFixed(1) : n.toFixed(2)}%`;
 
 /**
  * BUY OR SELL A LAUNCH — buy with SOL or USDC (Jupiter turns it into the stock, the stock buys
@@ -113,6 +135,33 @@ export function TradePanel({
   }, [owner, live, usd]);
 
   const isFull = live ? !live.migrated && BigInt(live.quoteReserveRaw) >= BigInt(live.thresholdRaw) : full;
+
+  // What this buy would deliver, quoted before any wallet opens: again whenever the amount, the
+  // payment or the curve changes, a moment after the last click so clicking through costs one quote.
+  const quoteKey = `${usd}|${pay}`;
+  const [quote, setQuote] = useState<{ key: string; q: Quoted | null; why: string | null } | null>(null);
+  const reserve = live?.quoteReserveRaw ?? null;
+  // Prices move while a page sits open: the quote is asked again every half-minute, in place.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((x) => x + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (tab !== "buy" || isFull || usd < 1) return;
+    let stale = false;
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/curve/quote/${pool}?usd=${usd}&pay=${pay}`, { cache: "no-store" }).catch(() => null);
+      const j = res ? ((await res.json().catch(() => null)) as (Quoted & { error?: string }) | null) : null;
+      if (stale) return;
+      if (res?.ok && j && typeof j.tokensRaw === "string") setQuote({ key: quoteKey, q: j, why: null });
+      else setQuote({ key: quoteKey, q: null, why: j?.error ?? "It couldn't be quoted just now." });
+    }, 350);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [tab, isFull, usd, pay, pool, quoteKey, reserve, tick]);
   // What the server read until the first live answer, so a graduated launch never reads as a curve.
   const graduated = live ? live.migrated : migrated;
   const tokens = live?.tokensRaw ? BigInt(live.tokensRaw) : 0n;
@@ -391,10 +440,17 @@ export function TradePanel({
               </button>
             ))}
           </div>
+          <BuyQuote
+            quoted={usd < 1 ? { q: null, why: "A buy is at least $1." } : quote?.key === quoteKey ? quote : null}
+            usd={usd}
+            symbol={symbol}
+            stockName={stockName}
+            graduated={graduated}
+          />
           <p className="sp-cv-note">
             {graduated
               ? `Paid in ${paysWith}. Jupiter routes it to ${symbol} through its Meteora DAMM v2 pool.`
-              : `Paid in ${paysWith}. Jupiter turns it into ${stockName}, which buys ${symbol}${live ? ` at the fee now, ${(live.feeBps / 100).toFixed(2)}%` : ""}.`}
+              : `Paid in ${paysWith}. Jupiter turns it into ${stockName}, which buys ${symbol} on its curve.`}
           </p>
         </>
       ) : (
@@ -488,6 +544,90 @@ export function TradePanel({
                       ? `Buy ${symbol}`
                       : `Sell ${symbol}`}
       </CutButton>
+    </div>
+  );
+}
+
+/**
+ * THE QUOTE, under the amount: what the buy is expected to deliver, the least it accepts, how far
+ * it moves the price and the fee it pays, read from the curve before the wallet opens. While a
+ * new amount is being quoted the rows keep their place with a rule where the figure goes.
+ */
+function BuyQuote({
+  quoted,
+  usd,
+  symbol,
+  stockName,
+  graduated,
+}: {
+  quoted: { q: Quoted | null; why: string | null } | null;
+  usd: number;
+  symbol: string;
+  stockName: string;
+  graduated: boolean;
+}) {
+  const q = quoted?.q ?? null;
+  if (quoted && !q) return <p className="sp-cv-quote-why">No quote for this amount. {quoted.why}</p>;
+  const bar = <span className="sp-cv-quote-bar" aria-hidden="true" />;
+  const into = q ? Number(q.stockIntoCurveRaw) : 0;
+  const margin = q ? Number(q.stockMarginRaw) : 0;
+  // The route's stock above its guaranteed minimum stays in the wallet; in dollars, its share of the amount.
+  const marginUsd = q && into + margin > 0 ? (usd * margin) / (into + margin) : 0;
+  const move = q ? q.priceMovePct : 0;
+  return (
+    <div className="sp-cv-quote" aria-live="polite" aria-busy={!q}>
+      <dl>
+        <div className="r is-big">
+          <dt>You get</dt>
+          <dd>{q ? `≈ ${tokenCount(q.tokensRaw)} ${symbol}` : bar}</dd>
+        </div>
+        <div className="r">
+          <dt>At least</dt>
+          <dd>
+            {q ? (
+              <>
+                {tokenCount(q.tokensMinRaw)} <small>or the buy is refused</small>
+              </>
+            ) : (
+              bar
+            )}
+          </dd>
+        </div>
+        <div className="r">
+          <dt>{graduated ? "Price impact" : "Price moves"}</dt>
+          <dd>
+            {q ? (
+              <>
+                +{pctText(move)} <small>on this buy</small>
+              </>
+            ) : (
+              bar
+            )}
+          </dd>
+        </div>
+        {graduated ? null : (
+          <div className="r">
+            <dt>Fee</dt>
+            <dd>
+              {q && q.feePct !== null ? (
+                <>
+                  {q.feePct.toFixed(2)}%{q.feeMaxPct !== null ? <small> up to {q.feeMaxPct.toFixed(2)}% when trading is busy</small> : null}
+                </>
+              ) : (
+                bar
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {q && move > BIG_MOVE_PCT ? <p className="w">A small curve: every buy moves its price a lot, and every sale too.</p> : null}
+      {q && q.partial ? (
+        <p className="s">The curve fills before taking all of it. What it can&rsquo;t take stays in your wallet as {stockName}.</p>
+      ) : q && marginUsd >= 0.01 ? (
+        <p className="s">
+          About ${marginUsd.toFixed(2)} arrives as {stockName} and stays in your wallet: the route&rsquo;s margin.
+        </p>
+      ) : null}
     </div>
   );
 }

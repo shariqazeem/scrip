@@ -14,6 +14,7 @@ import {
   derivePositionAddress,
   derivePositionNftAccount,
   getCurrentPoint,
+  getVariableFeeNumerator,
 } from "@meteora-ag/dynamic-bonding-curve-sdk";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -45,7 +46,8 @@ import { curveTable } from "./table";
 import { nameOf } from "@/lib/save/names";
 import type { ChainLaunch } from "./launches";
 import { curveClient, partnerPositionOf } from "./launches";
-import { CURVE_STOCKS, type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID, curveQuote, tokenBadge } from "./preset";
+import { CURVE_STOCKS, type CurveKind, type CurveStock, DAMM_V2_CUSTOMIZABLE_CONFIG, DAMM_V2_PROGRAM_ID, DBC_PROGRAM_ID, curveQuote, feeBpsAt, tokenBadge } from "./preset";
+import { type BuyQuote, buyFigures } from "./quote";
 
 export { launchNameProblem };
 
@@ -112,6 +114,8 @@ const ROUTE_ACCOUNTS = 28;
  * filled at most 0.06% less. A route that still does not fit makes two approvals instead.
  */
 const ROUTE_ACCOUNTS_BESIDE_CURVE = 20;
+/** The route a buy takes into the stock: SOL beside the curve in one approval, USDC on its own. One rule for the buy and its quote. */
+const buyRouteAccounts = (pay: Pay) => ("lamports" in pay ? ROUTE_ACCOUNTS_BESIDE_CURVE : ROUTE_ACCOUNTS);
 
 /** What a buyer pays with: USDC in its base units, or SOL in lamports. */
 export type Pay = { readonly usdc: bigint } | { readonly lamports: bigint };
@@ -376,7 +380,7 @@ export async function buildBuy(conn: Connection, input: { owner: PublicKey; laun
   let amountIn = input.stockRaw ?? 0n;
   const pay = amountIn > 0n ? null : payOf(input);
   if (pay) {
-    const leg = await payIntoStock(conn, input.owner, launch.stock, pay, "lamports" in pay ? ROUTE_ACCOUNTS_BESIDE_CURVE : ROUTE_ACCOUNTS);
+    const leg = await payIntoStock(conn, input.owner, launch.stock, pay, buyRouteAccounts(pay));
     if (!leg.ok) return leg;
     groups.push(leg.value);
     amountIn = leg.value.minOut;
@@ -399,6 +403,92 @@ export async function buildBuy(conn: Connection, input: { owner: PublicKey; laun
   const built = await assemble(conn, input.owner, groups, groups.length > 1 ? 700_000 : 300_000, pay ? payName(pay) : nameOf(launch.stock));
   if (!built.ok) return built;
   return ok({ transactions: b64(built.value.txs), simulated: built.value.simulated, tokensMin });
+}
+
+/** A curve's config never changes once made, so one read of each is enough for the process. */
+const configCache = new Map<string, ReturnType<ReturnType<typeof curveClient>["state"]["getPoolConfig"]>>();
+
+/**
+ * WHAT A BUY WOULD DELIVER, read without a wallet: the same route (`SLIPPAGE_BPS`, `buyRouteAccounts`)
+ * and the same curve quote (`CURVE_SLIPPAGE_BPS`, partial fill, the route's guaranteed minimum in)
+ * that `buildBuy` signs, so the page can show the tokens, the minimum, the price move and the fee
+ * before anyone opens a wallet. The clock is this server's, which keeps a block's time to within
+ * seconds; the fee schedule only steps in a launch's first minute.
+ */
+export async function quoteBuy(
+  conn: Connection,
+  input: { launch: Pick<ChainLaunch, "pool" | "config" | "stock" | "kind" | "migrated" | "activationUnix" | "baseMint">; usdc?: bigint; lamports?: bigint },
+): Promise<Outcome<BuyQuote>> {
+  const { launch } = input;
+  const pay = payOf(input);
+  if (!pay) return held("Choose an amount.");
+  if (launch.migrated) {
+    // Graduated: Jupiter routes straight to the token through its Meteora DAMM v2 pool, as the buy does.
+    const q = await jup.quote({ inputMint: payMint(pay), outputMint: launch.baseMint, amount: payAmount(pay), slippageBps: CURVE_SLIPPAGE_BPS, maxAccounts: 40 });
+    if (!q.ok) return held(q.why);
+    return ok({
+      tokensRaw: BigInt(q.value.outAmount),
+      tokensMinRaw: BigInt(q.value.otherAmountThreshold),
+      stockIntoCurveRaw: 0n,
+      stockMarginRaw: 0n,
+      feePct: null,
+      feeMaxPct: null,
+      priceMovePct: Number(q.value.priceImpactPct) * 100,
+      partial: false,
+    });
+  }
+  const route = await jup.quote({ inputMint: payMint(pay), outputMint: curveQuote(launch.stock).mint, amount: payAmount(pay), slippageBps: SLIPPAGE_BPS, maxAccounts: buyRouteAccounts(pay) });
+  if (!route.ok) return held(route.why);
+  const routeMin = BigInt(route.value.otherAmountThreshold);
+  const routeOut = BigInt(route.value.outAmount);
+  if (routeMin <= 0n) return held("That amount buys no stock.");
+  const dbc = curveClient(conn);
+  let config = configCache.get(launch.config);
+  if (!config) {
+    config = dbc.state.getPoolConfig(launch.config);
+    configCache.set(launch.config, config);
+  }
+  try {
+    const [virtualPool, poolConfig] = await Promise.all([dbc.state.getPool(launch.pool), config]);
+    if (!poolConfig) configCache.delete(launch.config);
+    if (!virtualPool || !poolConfig) return held("This launch couldn't be read just now.");
+    if (BigInt(virtualPool.poolState.quoteReserve.toString()) >= BigInt(poolConfig.migrationQuoteThreshold.toString())) return held("The curve is full: it graduates next.");
+    const now = Math.floor(Date.now() / 1000);
+    const q = dbc.pool.swapQuote2({
+      virtualPool,
+      config: poolConfig,
+      swapBaseForQuote: false,
+      hasReferral: false,
+      eligibleForFirstSwapWithMinFee: false,
+      currentPoint: new BN(now),
+      slippageBps: CURVE_SLIPPAGE_BPS,
+      swapMode: SwapMode.PartialFill,
+      amountIn: new BN(routeMin.toString()),
+    });
+    const big = (x: BN | undefined | null) => BigInt((x ?? new BN(0)).toString());
+    const dyn = poolConfig.poolFees.dynamicFee;
+    const maxVariable = big(getVariableFeeNumerator(dyn, { volatilityAccumulator: new BN(dyn.maxVolatilityAccumulator) } as Parameters<typeof getVariableFeeNumerator>[1]));
+    return ok(
+      buyFigures({
+        routeOut,
+        routeMin,
+        q: {
+          outputAmount: big(q.outputAmount),
+          minimumAmountOut: big(q.minimumAmountOut),
+          tradingFee: big(q.tradingFee),
+          protocolFee: big(q.protocolFee),
+          referralFee: big(q.referralFee),
+          amountLeft: big(q.amountLeft),
+          sqrtPriceBefore: big(virtualPool.poolState.sqrtPrice),
+          sqrtPriceAfter: big(q.nextSqrtPrice),
+        },
+        baseFeeBps: feeBpsAt(now - launch.activationUnix, launch.kind),
+        maxVariableFeeNumerator: maxVariable,
+      }),
+    );
+  } catch (err) {
+    return held(`The curve couldn't be quoted just now (${err instanceof Error ? err.message : String(err)}).`);
+  }
 }
 
 /**
