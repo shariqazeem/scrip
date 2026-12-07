@@ -11,6 +11,7 @@ export const PALETTE = {
   mist: "#f4eff4",
   paper: "#ffffff",
   inkMuted: "#6b5670",
+  inkInverseMuted: "#c9b9cc",
   ok: "#0a7a3c",
   err: "#d92d20",
 } as const;
@@ -24,6 +25,7 @@ export const PALETTE_TOKENS: Record<keyof typeof PALETTE, string> = {
   mist: "--mist",
   paper: "--paper",
   inkMuted: "--ink-muted",
+  inkInverseMuted: "--ink-inverse-muted",
   ok: "--ok",
   err: "--err",
 };
