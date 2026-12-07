@@ -33,6 +33,7 @@ import { Fact, Facts, FeeSlab, Label, feeSlice, feeSplit } from "../parts";
 import "@/styles/app.css";
 import "../curve.css";
 import { CURVE_SAVERS } from "@/lib/paused";
+import { isTeam } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
@@ -324,7 +325,8 @@ export default async function LaunchPage({ params }: Params) {
         <div className="sp-cv-act" id="trade">
           <TradePanel pool={l.pool} symbol={symbol} stock={l.stock} stockName={stockName} cluster={cluster()} kind={l.kind} savers={toSavers} full={full} migrated={l.migrated} />
           <p className="sp-cv-fine">
-            Its launcher&rsquo;s token, not Scrip&rsquo;s. Scrip makes no claim about its price, only about where its fees go.
+            {isTeam(launcher) || isTeam(l.creator) ? "Its launcher’s token." : "Its launcher’s token, not Scrip’s."} Scrip makes no claim about its price, only about where
+            its fees go.
           </p>
         </div>
       </div>

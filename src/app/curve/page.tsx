@@ -216,7 +216,7 @@ export default async function CurvePage() {
             ))}
           </ul>
           <CutLink href="/curve/launch">Launch a token</CutLink>
-          <p className="sp-cv-note">Each launch is its launcher&rsquo;s, not Scrip&rsquo;s.</p>
+          <p className="sp-cv-note">What you launch is yours, not Scrip&rsquo;s.</p>
         </aside>
       </div>
 
